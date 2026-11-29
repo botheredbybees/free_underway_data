@@ -1,0 +1,225 @@
+"""Argo core and biogeochemical profiles, ported from the satellite and Argo sidecar tests. Fakes only: no network."""
+import datetime as dt
+
+import pytest
+
+from free_underway_data.errors import ProductError
+from free_underway_data.sources import argo
+from free_underway_data.sources.argo import (ARGO_BGC_COLUMNS, ARGO_BGC_LEVEL_COLUMNS, KNOWN_ARGO_PLATFORM_TYPES, fetch_argo,
+                                             fetch_argo_bgc, longitude_ranges)
+
+UTC = dt.timezone.utc
+
+
+NOW = dt.datetime(2026, 11, 27, 19, 45, tzinfo=UTC)
+
+
+POS = (dt.datetime(2026, 11, 27, 19, 18, tzinfo=UTC), -43.26912, 147.56167)
+
+
+def test_argo_options_change_the_search_radius_and_days(monkeypatch):
+    seen = {}
+
+    def spy(now, lat, lon, net, radius_km=300.0, days=10, dataset="ArgoFloats"):
+        seen.update(radius_km=radius_km, days=days)
+        return []
+    monkeypatch.setattr(argo, "argo_profiles_in_range", spy)
+    argo.fetch_argo(NOW, POS, None, state={}, options={"radius_km": 120, "days": 3})
+    assert seen == {"radius_km": 120, "days": 3}
+    argo.fetch_argo(NOW, POS, None, state={})
+    assert seen == {"radius_km": 300.0, "days": 10}
+def test_longitude_ranges_handle_the_dateline():
+    assert longitude_ranges(147.0, 5.0) == [(142.0, 152.0)]
+    assert longitude_ranges(178.0, 5.0) == [(173.0, 180.0), (-180.0, -177.0)]
+    assert longitude_ranges(-178.0, 5.0) == [(177.0, 180.0), (-180.0, -173.0)]
+    assert longitude_ranges(0.0, 200.0) == [(-180.0, 180.0)]
+
+
+class FakeResponse:
+    def __init__(self, text):
+        self.text = text
+        self.content = text.encode()
+
+
+class FakeNet:
+    """Answers by the first matching fragment of the URL; records what was asked."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.urls = []
+        self.bytes = 0
+
+    def get(self, url):
+        self.urls.append(url)
+        for fragment, answer in self.answers:
+            if fragment in url:
+                if isinstance(answer, Exception):
+                    raise answer
+                return FakeResponse(answer)
+        raise ProductError(f'unexpected URL {url}')
+
+
+ARGO_LIST = ('platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type,data_mode\n'
+             ',,UTC,degrees_north,degrees_east,,,\n'
+             '5905558,104,2026-11-26T13:37:20Z,-44.13,148.56,APEX,846,A\n'
+             '1902027,368,2026-11-18T15:29:53Z,-45.31,145.66,ARVOR,844,A\n'
+             '7777777,5,2026-11-26T01:00:00Z,-60.0,10.0,SOLO_II,853,R\n'
+             '8888888,,2026-11-26T01:00:00Z,-43.5,147.5,APEX,846,R\n')
+
+
+ARGO_LEVELS = ('pres,temp,temp_qc,psal,psal_qc\ndecibar,degree_C,,PSU,\n0.3,15.718,1,34.968,1\n1.5,15.5,1,34.97,1\n')
+
+
+def argo_net():
+    return FakeNet([('distinct', ARGO_LIST), ('orderBy', ARGO_LEVELS)])
+
+
+def only(rows, sub):
+    """The row dicts of one product from a fetcher's [(product, columns, row)] list."""
+    return [r[2] for r in rows if r[0] == sub]
+
+
+def test_argo_lists_profiles_in_range_once_and_keeps_distance_order():
+    state = {}
+    rows = fetch_argo(NOW, POS, argo_net(), state=state)
+    summary = only(rows, 'argo')
+    assert [r['platform_number'] for r in summary] == ['5905558', '1902027']      # the far one and the cycle-less one are out
+    first = summary[0]
+    assert 120 < float(first['distance_km']) < 130
+    assert first['pres_dbar'] == '0.3' and first['temp_degC'] == '15.718' and first['temp_qc'] == '1'
+    assert first['platform_type'] == 'APEX' and first['wmo_inst_type'] == '846' and first['data_mode'] == 'A'
+    assert summary[1]['platform_type'] == 'ARVOR'
+    assert state['argo_last_in_range'] == 2 and state['argo_last_new'] == 2
+    again = fetch_argo(NOW, POS, argo_net(), state=state)
+    assert again == [] and state['argo_last_new'] == 0                            # already listed: not written twice
+
+
+def test_argo_writes_every_level_of_each_profile_from_one_query():
+    net = argo_net()
+    rows = fetch_argo(NOW, POS, net, state={})
+    levels = only(rows, 'argo_levels')
+    assert len(levels) == 4                                                       # 2 profiles x the 2 levels in the fixture
+    assert [(r['platform_number'], r['pres_dbar']) for r in levels] == [
+        ('5905558', '0.3'), ('5905558', '1.5'), ('1902027', '0.3'), ('1902027', '1.5')]
+    assert levels[0]['cycle_number'] == '104' and levels[0]['profile_time_utc'] == '2026-11-26T13:37:20Z'
+    assert levels[0]['temp_degC'] == '15.718' and levels[0]['psal_psu'] == '34.968' and levels[0]['temp_qc'] == '1'
+    assert levels[0]['temp_adjusted_degC'] == ''                                  # not in this fixture: blank, not borrowed
+    assert sum('orderBy' in u for u in net.urls) == 2                             # one query per profile, not two
+    assert all('pres%3C=' not in u for u in net.urls if 'orderBy' in u)           # no depth limit on the level query
+
+
+def test_argo_summary_row_is_blank_when_the_shallowest_sample_is_deeper_than_15_dbar():
+    deep = ('pres,temp,temp_qc,psal,psal_qc\ndecibar,degree_Celsius,,PSU,\n40.0,12.1,1,35.1,1\n60.0,11.9,1,35.1,1\n')
+    rows = fetch_argo(NOW, POS, FakeNet([('distinct', ARGO_LIST), ('orderBy', deep)]), state={})
+    first = only(rows, 'argo')[0]
+    assert first['temp_degC'] == '' and first['pres_dbar'] == ''
+    assert len(only(rows, 'argo_levels')) == 4                                    # but the levels are all there
+
+
+def test_argo_no_profiles_is_not_an_error():
+    net = FakeNet([('distinct', ProductError('HTTP 404 from x: Your query produced no matching results'))])
+    assert fetch_argo(NOW, POS, net, state={}) == []
+
+
+def test_argo_missing_levels_gives_a_row_with_empty_values():
+    net = FakeNet([('distinct', ARGO_LIST),
+                   ('orderBy', ProductError('HTTP 404 from x: no matching results'))])
+    rows = fetch_argo(NOW, POS, net, state={})
+    summary = only(rows, 'argo')
+    assert summary[0]['temp_degC'] == '' and summary[0]['platform_number'] == '5905558'
+    assert only(rows, 'argo_levels') == []
+
+
+def test_argo_notes_a_float_model_that_is_not_in_the_catalogue_suite():
+    unknown = ARGO_LIST.replace('SOLO_II', 'BRAND_NEW_FLOAT').replace('5905558,104,2026-11-26T13:37:20Z,-44.13,148.56,APEX',
+                                                                       '5905558,104,2026-11-26T13:37:20Z,-44.13,148.56,SHINY_NEW')
+    state = {}
+    fetch_argo(NOW, POS, FakeNet([('distinct', unknown), ('orderBy', ARGO_LEVELS)]), state=state)
+    assert state['notes']['argo'] == 'new Argo platform type not in the known list: SHINY_NEW'
+    assert 'SHINY_NEW' in state['argo_platform_types_seen']
+    state['notes'].clear()
+    fetch_argo(NOW + dt.timedelta(hours=1), POS, FakeNet([('distinct', unknown), ('orderBy', ARGO_LEVELS)]), state=state)
+    assert 'argo' not in state['notes']                                           # noted once, not every run
+
+
+def test_catalogue_suite_matches_the_float_models_seen_worldwide():
+    assert len(KNOWN_ARGO_PLATFORM_TYPES) == 23
+    assert {'APEX', 'ARVOR', 'NAVIS_EBR', 'SOLO_II', 'S2A', 'ALTO', 'SOLO_D', 'SOLO_D_MRV'} <= KNOWN_ARGO_PLATFORM_TYPES
+
+
+def test_argo_seen_list_is_capped(monkeypatch):
+    monkeypatch.setattr(argo, 'ARGO_SEEN_KEEP', 3)
+    state = {'argo_seen': [f'p:{i}' for i in range(10)]}
+    fetch_argo(NOW, POS, argo_net(), state=state)
+    assert len(state['argo_seen']) == 3
+
+
+BGC_LIST = ('platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type\n'
+            ',,UTC,degrees_north,degrees_east,,\n'
+            '5907054,96,2026-11-26T05:00:00Z,-44.0,148.0,APEX,846\n')
+
+
+BGC_LEVELS = ('pres,temp,temp_qc,psal,psal_qc,doxy,doxy_qc,nitrate,nitrate_qc,ph_in_situ_total,ph_in_situ_total_qc,chla,'
+              'chla_qc,bbp700,bbp700_qc,downwelling_par,downwelling_par_qc\n'
+              'decibar,degree_Celsius,,psu,,micromole/kg,,micromole/kg,,dimensionless,,mg/m3,,m-1,,microMoleQuanta/m^2/sec,\n'
+              '4.4,8.595,1,34.314,1,NaN, ,NaN, ,NaN, ,NaN, ,NaN, ,NaN, \n'
+              '7.76,8.5965,8,34.3152,8,275.09,3,11.45,3,40.5,4,0.777,3,0.0017925,1,0.575,2\n'
+              '11.7,8.599,8,34.31,8,275.0,3,11.56,3,42.0,4,0.7844,3,0.001966,1,0.5747,2\n')
+
+
+def bgc_net(levels=BGC_LEVELS):
+    return FakeNet([('distinct', BGC_LIST), ('orderBy', levels)])
+
+
+def test_argo_bgc_row_takes_each_sensors_shallowest_valid_value_with_its_flag():
+    state = {}
+    rows = fetch_argo_bgc(NOW, POS, bgc_net(), state=state)
+    [(sub, cols, row)] = [r for r in rows if r[0] == 'argo_bgc']
+    assert cols == ARGO_BGC_COLUMNS and 'data_mode' not in cols
+    assert row['platform_type'] == 'APEX' and row['wmo_inst_type'] == '846'
+    assert row['pres_dbar'] == '4.4' and row['temp_degC'] == '8.595' and row['temp_qc'] == '1'
+    assert row['doxy_umol_kg'] == '275.09' and row['doxy_qc'] == '3'
+    assert row['nitrate_umol_kg'] == '11.45' and row['chla_mg_m3'] == '0.777' and row['chla_qc'] == '3'
+    assert row['ph_total'] == '40.5' and row['ph_qc'] == '4'                      # a bad value is kept with its flag
+    assert row['bbp700_per_m'] == '0.0017925' and row['downwelling_par_umol_quanta_m2_s'] == '0.575'
+    assert row['par_qc'] == '2' and row['source'].endswith('ArgoFloats-synthetic-BGC')
+    assert state['argo_bgc_last_in_range'] == 1 and 'argo_seen' not in state       # separate from the core list
+
+
+def test_argo_bgc_sensor_with_no_value_is_blank_not_borrowed():
+    levels = BGC_LEVELS.replace('0.575,2', 'NaN, ').replace('0.5747,2', 'NaN, ')
+    [row] = only(fetch_argo_bgc(NOW, POS, bgc_net(levels), state={}), 'argo_bgc')
+    assert row['downwelling_par_umol_quanta_m2_s'] == '' and row['par_qc'] == '' and row['doxy_umol_kg'] == '275.09'
+
+
+def test_argo_bgc_is_listed_once():
+    state = {}
+    assert len(only(fetch_argo_bgc(NOW, POS, bgc_net(), state=state), 'argo_bgc')) == 1
+    assert fetch_argo_bgc(NOW, POS, bgc_net(), state=state) == []
+
+
+def test_argo_bgc_refuses_unexpected_units():
+    bad = BGC_LEVELS.replace('micromole/kg,,micromole/kg', 'mg/l,,micromole/kg', 1)
+    with pytest.raises(ProductError, match='doxy units'):
+        fetch_argo_bgc(NOW, POS, bgc_net(bad), state={})
+
+
+def test_argo_bgc_and_core_use_their_own_dataset_and_fields():
+    net = bgc_net()
+    fetch_argo_bgc(NOW, POS, net, state={})
+    assert all('ArgoFloats-synthetic-BGC' in u for u in net.urls)
+    assert 'data_mode' not in net.urls[0]
+    core = argo_net()
+    fetch_argo(NOW, POS, core, state={})
+    assert 'data_mode' in core.urls[0] and 'synthetic' not in core.urls[0]
+
+
+def test_argo_bgc_writes_every_level_with_each_sensor_and_flag():
+    rows = fetch_argo_bgc(NOW, POS, bgc_net(), state={})
+    levels = only(rows, 'argo_bgc_levels')
+    assert len(levels) == 3 and [r['pres_dbar'] for r in levels] == ['4.4', '7.76', '11.7']
+    assert set(levels[0]) == set(ARGO_BGC_LEVEL_COLUMNS)
+    assert levels[0]['doxy_umol_kg'] == '' and levels[0]['doxy_qc'] == ''        # this level has no oxygen
+    assert levels[1]['doxy_umol_kg'] == '275.09' and levels[1]['doxy_qc'] == '3' and levels[1]['ph_qc'] == '4'
+    assert levels[1]['temp_degC'] == '8.5965' and levels[1]['temp_qc'] == '8'    # an interpolated level keeps its flag 8
+    assert levels[1]['bbp700_per_m'] == '0.0017925' and levels[1]['downwelling_par_umol_quanta_m2_s'] == '0.575'
