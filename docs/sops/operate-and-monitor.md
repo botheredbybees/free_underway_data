@@ -39,7 +39,7 @@ empty" is normal. This table is the reference (more in [the products page](../pr
 | `argo` | Profiles are a few hours to two days old when first listed | **No new profiles in most runs** (`ok: 0 row(s)`). Each profile is listed once. A run may write at most 40 new profiles; the rest follow |
 | `argo_bgc` | As `argo` | **Usually `ok: 0 row(s)`**, and often no file at all for days |
 | `drifters` | Hours | **Often no file at all**: no buoy within 500 km of the ship |
-| `currents_sea_level`, `waves`, `chlorophyll_copernicus`, `sst_ostia` | See `docs/products.md` | Need the account; not tested end to end here |
+| `currents_sea_level`, `waves`, `chlorophyll_copernicus`, `sst_ostia` | See `docs/products.md` | Need the account; run end to end once on a ship's computer (2026-11-29, near Tasmania), not yet far south |
 
 A bad value is not the same as an empty one: an empty value means "no value", never zero. The Argo quality flags (`_qc` columns)
 are copied as they come; values flagged 3 or 4 are in the files on purpose ([the products page](../products.md)).
@@ -159,8 +159,7 @@ per product when another product fails, so one failing product never hides the o
 
 7. Look at the project's weekly test. A computer outside the ship calls every data source once a week (Mondays, 06:00 UTC) and opens an
    issue called `Weekly live smoke test failed <date>` when a source is down or has changed. Look at the issues on the repository's
-   web page (`https://github.com/botheredbybees/free_underway_data/issues`). Not tested from the ship: it needs the repository to be public
-   and a computer with web access. An open issue explains an `error:` that appears in every run of that product, and means you
+   web page (`https://github.com/botheredbybees/free_underway_data/issues`). Tested from a ship computer on 2026-11-29: the issues page answered. An open issue explains an `error:` that appears in every run of that product, and means you
    should wait for a fixed version ([Update](update.md)) rather than change anything.
 
 ### Optional: a dead-man's switch

@@ -21,9 +21,7 @@ ship's position when the job ran. Every row says when the product is valid for (
 | `sst_ostia` | Sea surface temperature and sea ice fraction, OSTIA, Copernicus Marine | Yes |
 
 The four Copernicus products need a free Copernicus Marine account and the `copernicusmarine` package (see
-`docs/quickstart.md`, step 5). **They are not tested end to end in this repository.** They were tested only against
-recorded and stubbed data: a stand-in dataset that the code reads in place of the real service. Nobody has run them against the
-real Copernicus Marine service from this repository. If one of them fails for you, the other products still run, and the error
+`docs/quickstart.md`, step 5). **Tested end to end on 2026-11-29 on a ship's Linux computer with a real Copernicus Marine account (Python 3.12, `copernicusmarine` 2.5.2, ship position about 43 S 147 E, in port): all four products returned a row on two runs, and their values were the same as the older single-file script wrote for the same position.** Not yet tried: a position in the Southern Ocean (near ice or land, where empty values are expected), the Arctic, and other versions of `copernicusmarine`. The weekly live test on GitHub skips these four products, because it has no account. The test suite itself uses recorded and stubbed data (a stand-in dataset that the code reads in place of the real service). If one of them fails for you, the other products still run, and the error
 is printed on the summary line.
 
 ## What the files look like
@@ -302,8 +300,7 @@ flag 3 or 4 are in the file because they are in the source; they are not recomme
 
 ## The Copernicus Marine products
 
-**These four need a free Copernicus Marine account and are not tested end to end in this repository (tested against recorded
-and stubbed data only).** See `docs/quickstart.md`, step 5, to make the account. The tool opens each dataset lazily through the
+**These four need a free Copernicus Marine account. Tested end to end on 2026-11-29 on a ship's Linux computer with a real Copernicus Marine account (Python 3.12, `copernicusmarine` 2.5.2, ship position about 43 S 147 E, in port): all four products returned a row on two runs, and their values were the same as the older single-file script wrote for the same position. Not yet tried: a position in the Southern Ocean (near ice or land, where empty values are expected), the Arctic, and other versions of `copernicusmarine`. The weekly live test on GitHub skips these four products, because it has no account.** See `docs/quickstart.md`, step 5, to make the account. The tool opens each dataset lazily through the
 `copernicusmarine` package, so only the part around the ship is downloaded (the download size is not counted in the summary
 line). Each takes the nearest cell of a box 0.6 degrees on a side centred on the ship, and the newest time in its window that has a
 value there. If no time in the window has a value (the nearest cell is land or ice), the row has the newest time and empty values.

@@ -63,11 +63,13 @@ The summary line shows `error:` after a product's name. The other products still
 | `error: erddap.ifremer.fr: HTTP 500` | The server had an internal error. A 5xx and a timeout are tried three times with waits, then reported. | Wait. It is the server's. |
 | Every product `ok` but `argo ok: 0 row(s)` | Normal. Argo and drifters list only **new** profiles and observations. | See "Argo shows nothing", below. |
 
-### 3. The Copernicus products (not tested end to end here)
+### 3. The Copernicus products
 
 The four Copernicus products need the free account ([Credentials](credentials.md)). The messages below were produced here
-by really running `waves` without an account, without the package, and with a wrong password. A **working** Copernicus run was not
-possible here (no account), so nothing below describes a successful one.
+by really running `waves` without an account, without the package, and with a wrong password. A **working** run was seen on
+2026-11-29 on a ship's computer (see `docs/products.md`): it takes about 12 seconds for each of the four products, and its log has
+lines starting `INFO - ... Selected dataset version` and, often, `WARNING - ... Some of your subset selection ... exceed the dataset coordinates`.
+Both are normal: the second only says the newest day asked for is not published yet.
 
 | What you see | Meaning | Fix |
 |---|---|---|

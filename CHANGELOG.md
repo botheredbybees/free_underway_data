@@ -21,6 +21,12 @@ Two fixes from the first runs on GitHub's test machines and on a ship computer. 
   stops with `another run is already using <state file>; nothing done`, as it does on a local disk. Found by running on a real
   CIFS mount; the earlier test used a stand-in. Only matters if `state_file` is on a network share and two runs can start together.
 
+### Documentation
+
+- The pages that said the Copernicus products, the `openvdm` voyage adapter, the install from GitHub and the lock on a CIFS share were
+  "not tested" now say what was tried on a real ship computer on 2026-11-29 and what has not been tried yet: Copernicus far south,
+  near ice and in the Arctic, and a real InfluxDB. A new table in `docs/development.md` lists the Python and dependency versions tried.
+
 ## 0.1.0 - 2026-11-29
 
 The first release.

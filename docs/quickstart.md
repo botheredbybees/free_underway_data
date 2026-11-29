@@ -121,8 +121,8 @@ Read `docs/terms.md` first.
 4. In the configuration (step 6) the line `env_file: ~/.free_underway_data.env` under `accounts:` points at that file. The tool reads
    the file, never prints the values, and a variable that is already set in the environment wins over the file.
 
-**Honest note:** the Copernicus products are not tested end to end in this repository. They were tested against recorded and
-stubbed data only. If one fails, the summary line says why, and the other products still run.
+**Honest note:** the Copernicus products have been run end to end only once so far: on a ship's computer on 2026-11-29, with a real
+account, at a position near Tasmania, where all four worked. Far south, near ice, and in the Arctic they have not been tried. If one fails, the summary line says why, and the other products still run.
 
 ## 6. Write the configuration
 

@@ -13,11 +13,11 @@ configuration for four kinds of ship.
 | Position `erddap` | **Experimental.** Tested against a stand-in server only (a stub that returns a recorded answer). Never run against a live ERDDAP server. |
 | Position `influx` | **Experimental.** Tested against a stand-in server only. Never run against a live InfluxDB server. |
 | Voyage `fixed`, `date`, `command` | **Tested.** Run by hand and in the tests. |
-| Voyage `openvdm` | Tested against a stand-in that answers the way OpenVDM's `getCruiseID` service does. Not run against a real OpenVDM server from this repository. |
+| Voyage `openvdm` | **Tested.** Against a stand-in that answers the way OpenVDM's `getCruiseID` service does, and, since 2026-11-29, against a real OpenVDM on a ship (the scheduled runs there use it). |
 
 Of the four configurations below, number 3 (a CSV and a fixed voyage name, with the paths changed) and number 4 (a fixed position; this is the
-fake ship) were run by hand against the real data servers. Number 1 depends on the `openvdm` voyage adapter and number 2 on the experimental
-`influx` position adapter, which have only been tested against stand-in servers.
+fake ship) were run by hand against the real data servers. Number 1 depends on the `openvdm` voyage adapter, which has since been run against a real OpenVDM on a ship (with a CSV position, as in
+that example), and number 2 on the experimental `influx` position adapter, which has only been tested against a stand-in server.
 
 If you use an experimental adapter, run `free-underway-data check --config <file>` first. It reads the position and prints
 it, so you see at once whether the adapter works on your system. The InfluxDB output (writing the results into InfluxDB, a separate

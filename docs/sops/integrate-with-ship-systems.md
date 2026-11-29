@@ -29,7 +29,7 @@ Choose the voyage source:
 
 | Your ship has | Choose `voyage.source` | Also write | Status |
 |---|---|---|---|
-| OpenVDM (or anything that answers a web address with `{"cruiseID": "<ID>"}`) | `openvdm` | `url:` the web address | Tested against a stand-in that answers that way (below). Not run against a real OpenVDM here. |
+| OpenVDM (or anything that answers a web address with `{"cruiseID": "<ID>"}`) | `openvdm` | `url:` the web address | Tested against a stand-in that answers that way (below), and against a real OpenVDM on a ship on 2026-11-29 (the scheduled runs there use it). |
 | A file or a command that prints the current voyage name | `command` | `run: "cat /data/current_voyage.txt"` | Tested. The command has 30 seconds and must exit 0. |
 | Nothing: one name for the whole voyage, changed by hand | `fixed` | `id: "MYVOYAGE01"` | Tested. You must edit it at every voyage ([Voyage start and end](voyage-start-and-end.md)). |
 | Nothing, and one folder per day is fine | `date` | nothing | Tested. The ID is the UTC date, `20261129`. |
@@ -88,7 +88,8 @@ All the keys, with a full configuration for four kinds of ship, are in [the adap
    Two scheduled runs on one computer cannot overlap: a real run takes a lock on `<state_file>.lock`, and a run that starts while
    another is using the same state file prints `another run is already using <state file>; nothing done` and exits 0. Give two
    configurations (for example two jobs with different products) two different `state_file` settings, or they share one list of
-   profiles already seen. `flock -n` in front of the command in `~/run_free_underway_data.sh` still works and is not needed.
+   profiles already seen. `flock -n` in front of the command in `~/run_free_underway_data.sh` still works and is not needed. The lock was tested on a local disk and
+   on a real CIFS (Windows) file share on a ship computer: the second run was stopped on both (version 0.1.1 or newer; 0.1.0 did not stop it on CIFS).
 
 3. **Proxy and internet.** The tool reaches several public servers (see `docs/products.md`). If the ship's internet goes through
    a proxy, set it for the job. In `~/run_free_underway_data.sh`, above the `out=` line, add the two lines your IT staff gave you:
@@ -163,7 +164,7 @@ free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chloroph
   ...
 ```
 
-Tested against a small stand-in web server that answers `{"cruiseID": "MYVOYAGE01"}` (not against a real OpenVDM). If the address answers
+Tested against a small stand-in web server that answers `{"cruiseID": "MYVOYAGE01"}`, and on 2026-11-29 against a real OpenVDM on a ship. If the address answers
 something else, for example a login page, the run says exactly that and writes nothing (exit 1):
 
 ```

@@ -141,7 +141,7 @@ this SOP, in which two tags were made on purpose. Yours will show the real numbe
 
    `git checkout` of a tag prints a long note about a "detached HEAD". That is expected: you are looking at a fixed release, not
    at a branch. Do **not** run `git pull` to update: that moves to the newest commit, not to a release. (`git fetch --tags` needs
-   the computer to reach the repository; it was tested against a stand-in server, not against GitHub.)
+   the computer to reach the repository; listing the tags with `git ls-remote --tags` was tested from a ship computer against GitHub on 2026-11-29; `git fetch --tags` itself was tested against a stand-in server.)
 
 7. Check the new version and the setup.
 
@@ -188,7 +188,7 @@ this SOP, in which two tags were made on purpose. Yours will show the real numbe
 | You want to | Do this |
 |---|---|
 | Refresh the packages the tool uses (the same release) | Repeat step 6 with the same version. `--upgrade` brings the packages up to date within what that release allows. |
-| Update only the Copernicus Marine tool (it changes often) | `~/fud-venv/bin/pip install --upgrade copernicusmarine`, then `check`, then `run --dry-run`. **Not tested here against the real Copernicus service**; if a Copernicus product fails afterwards, go back with `~/fud-venv/bin/pip install "copernicusmarine==<the number you had>"` (write it down first with `pip freeze`). |
+| Update only the Copernicus Marine tool (it changes often) | `~/fud-venv/bin/pip install --upgrade copernicusmarine`, then `check`, then `run --dry-run`. **Not tested: upgrading that package** (the tool was run against the real Copernicus service with version 2.5.2 only); if a Copernicus product fails afterwards, go back with `~/fud-venv/bin/pip install "copernicusmarine==<the number you had>"` (write it down first with `pip freeze`). |
 | Move to a newer Python | Do not change the old environment. Make a **new** one next to it (`~/fud-venv2`, see [Install](install.md), steps 2 to 4), test it with `check` and `run --dry-run`, then change the path in `~/run_free_underway_data.sh`. Keep the old environment until the next scheduled run has worked. |
 
 ## How to check it worked

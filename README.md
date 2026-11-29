@@ -27,8 +27,8 @@ Nothing is interpolated or filled in.
 | `chlorophyll_copernicus` | Multi-sensor chlorophyll-a (Copernicus Marine) | Yes, free |
 | `sst_ostia` | Sea surface temperature, OSTIA (Copernicus Marine) | Yes, free |
 
-The four Copernicus products need a free Copernicus Marine account and are **not tested end to end** in this repository (tested
-against recorded and stubbed data only). Details of every product, its columns and its flags: `docs/products.md`.
+The four Copernicus products need a free Copernicus Marine account. They have been run end to end on a ship's computer with a real
+account (details in `docs/products.md`), but not yet far south or in the Arctic. Details of every product, its columns and its flags: `docs/products.md`.
 
 ## Install
 
