@@ -32,10 +32,12 @@ against recorded and stubbed data only). Details of every product, its columns a
 
 ## Install
 
-You need Python 3.10 or newer (if your system Python is older, `docs/quickstart.md` shows the `uv` route). From a copy of this
-repository, in a virtual environment:
+You need Python 3.10 or newer (if your system Python is older, `docs/quickstart.md` shows the `uv` route). Go into a copy of
+this repository (the folder that holds `pyproject.toml`; the commands below assume it is `~/free_underway_data`) and install
+into a virtual environment:
 
 ```
+cd ~/free_underway_data
 python3 -m venv ~/fud-venv
 ~/fud-venv/bin/pip install ".[all]"
 ```
@@ -46,9 +48,13 @@ python3 -m venv ~/fud-venv
 
 ## Try it in five minutes, with no ship
 
-`examples/fake_ship` is a ship that sits at 60 S, 140 E. It needs only an internet connection.
+`examples/fake_ship` is a ship that sits at 60 S, 140 E. It needs only an internet connection. The first command makes the
+`free-underway-data` command known in this terminal (the install above put it inside `~/fud-venv`, which is not on your path
+until you do this); repeat it in every new terminal.
 
 ```
+source ~/fud-venv/bin/activate
+cd ~/free_underway_data
 cp -r examples/fake_ship ~/fake_ship
 cd ~/fake_ship
 mkdir -p out/FAKE01

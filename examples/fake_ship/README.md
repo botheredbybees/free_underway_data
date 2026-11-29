@@ -3,23 +3,35 @@
 A walk-through that needs no ship, no account and no position file. The "ship" sits at a fixed point in the Southern Ocean
 (60 S, 140 E) on a voyage called `FAKE01`. You need an internet connection, because the data are fetched for real.
 
-Time: about five minutes. Download: a few hundred kilobytes for the first run.
+Time: about five minutes. Download: about 1 MB for the first run (most of it is the sea ice map), a few tens of kilobytes after that.
 
 ## Before you start
 
-You need `free-underway-data` installed (see `docs/quickstart.md`, steps 1 to 3). To check, type:
+You need `free-underway-data` installed (see `docs/quickstart.md`, steps 1 to 3). The install puts the command inside its
+environment, so switch the environment on in this terminal first (the examples below assume the environment is `~/fud-venv`,
+as in the install steps; repeat this in every new terminal):
+
+```
+source ~/fud-venv/bin/activate
+```
+
+Your prompt now starts with `(fud-venv)`. To check, type:
 
 ```
 free-underway-data --version
 ```
 
-Expected: `0.1.0` (or a later version number).
+Expected: `0.1.0` (or a later version number). If you get `command not found`, the environment is not switched on in this
+terminal.
 
 ## Steps
 
-1. Copy this folder to somewhere you can write, and go into the copy. The copy is where the output will go.
+1. Copy this folder to somewhere you can write, and go into the copy. The copy is where the output will go. (Run the `cp`
+   from the repository folder, `~/free_underway_data` if you followed the install steps. If you are already inside
+   `examples/fake_ship`, use `cp -r . ~/fake_ship` instead.)
 
    ```
+   cd ~/free_underway_data
    cp -r examples/fake_ship ~/fake_ship
    cd ~/fake_ship
    ```
@@ -58,9 +70,11 @@ Expected: `0.1.0` (or a later version number).
    free-underway-data run --config config.yaml --dry-run
    ```
 
-   You see one line per product with the values, and a summary line at the end that starts `free-underway-data FAKE01:`.
-   Each product should say `ok`. `argo_bgc ok: 0 row(s)` and `drifters ok: 0 row(s)` are normal: no biogeochemical float
-   or drifter may be near this point in the last days. The numbers are different every day.
+   You see the rows each product would write (the product name, then its values; Argo prints a few rows and then
+   `... N more row(s)`), and a summary line at the end that starts `free-underway-data FAKE01:`. In the summary each product
+   should say `ok`. `argo_bgc ok: 0 row(s)` and `drifters ok: 0 row(s)` are normal: no biogeochemical float or drifter may
+   be near this point in the last days. The numbers are different every day. This step already downloads the data, so the
+   next step downloads much less than the first.
 
 5. Run it for real. This writes the files.
 

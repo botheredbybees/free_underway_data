@@ -1,0 +1,38 @@
+name: weekly live smoke test
+
+# Calls every data source once, for real. A source that is down or has changed shape fails the run and opens an issue.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      # Optional repository secrets. When they are absent the four Copernicus tests are skipped.
+      COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+      COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Create the environment
+        run: |
+          uv venv --python 3.12
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - name: Install the package and the test tools
+        run: uv pip install -e '.[dev,all]'
+      - name: Live smoke tests
+        run: pytest -m network tests/smoke -q
+      - name: Open an issue when the smoke test failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Weekly live smoke test failed $(date -u +%F)" \
+            --body "See the run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
