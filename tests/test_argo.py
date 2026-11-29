@@ -269,3 +269,63 @@ def test_a_bgc_units_failure_part_way_also_leaves_the_state_unchanged():
     with pytest.raises(ProductError, match='units'):
         fetch_argo_bgc(NOW, POS, net, state=state)
     assert state.get('argo_bgc_seen') == []                 # the first profile was fine, the second was not
+
+
+# --- the search box near the poles (final review I8) -----------------------------------------------------------------
+
+import re
+import urllib.parse
+
+PROFILE_FIELDS = 'platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type,data_mode'.split(',')
+
+
+class BoxNet(FakeNet):
+    """Like the real ERDDAP, answers a profile listing only with the rows inside the latitude and longitude bounds of the query."""
+
+    def __init__(self, rows):
+        super().__init__([('orderBy', ARGO_LEVELS)])
+        self.rows = rows
+
+    def get(self, url):
+        q = urllib.parse.unquote(url)
+        box = re.search(r'latitude>=(-?[\d.]+)&latitude<=(-?[\d.]+)&longitude>=(-?[\d.]+)&longitude<=(-?[\d.]+)', q)
+        if not box:
+            return super().get(url)
+        self.urls.append(url)
+        lat_lo, lat_hi, lon_lo, lon_hi = (float(x) for x in box.groups())
+        keep = [r for r in self.rows if lat_lo <= float(r['latitude']) <= lat_hi and lon_lo <= float(r['longitude']) <= lon_hi]
+        if not keep:
+            raise ProductError('HTTP 404 from x: Not Found: Your query produced no matching results')
+        lines = [','.join(PROFILE_FIELDS), ','.join([''] * len(PROFILE_FIELDS))] + [','.join(r[k] for k in PROFILE_FIELDS) for r in keep]
+        return FakeResponse('\n'.join(lines) + '\n')
+
+
+def polar_profile(platform, lat, lon):
+    return {'platform_number': platform, 'cycle_number': '1', 'time': '2026-11-26T13:00:00Z', 'latitude': str(lat),
+            'longitude': str(lon), 'platform_type': 'APEX', 'wmo_inst_type': '846', 'data_mode': 'A'}
+
+
+@pytest.mark.parametrize('lat,far', [(88.0, (89.5, 150.0)), (89.9, (89.5, 150.0)), (-89.9, (-89.5, -150.0))])
+def test_argo_near_a_pole_finds_a_profile_150_degrees_of_longitude_away_that_is_inside_the_radius(lat, far):
+    net = BoxNet([polar_profile('7000001', *far)])
+    got = argo.argo_profiles_in_range(NOW, lat, 0.0, net)
+    assert [p['platform_number'] for p in got] == ['7000001'] and got[0]['distance_km'] <= 300
+
+
+def test_the_polar_search_asks_for_the_whole_longitude_range_and_a_lower_latitude_does_not():
+    net = BoxNet([])
+    argo.argo_profiles_in_range(NOW, 88.0, 0.0, net)
+    assert len(net.urls) == 1
+    assert 'longitude>=-180.000&longitude<=180.000' in urllib.parse.unquote(net.urls[0])
+    assert 'latitude<=90.000' in urllib.parse.unquote(net.urls[0])          # a latitude bound past the pole is cut at 90
+    net = BoxNet([])
+    argo.argo_profiles_in_range(NOW, -45.0, 150.0, net)                     # the golden position: the query is not changed
+    q = urllib.parse.unquote(net.urls[0])
+    assert 'latitude>=-47.698&latitude<=-42.302&longitude>=146.185&longitude<=153.815' in q and '-180' not in q
+
+
+@pytest.mark.parametrize('lat,full', [(-70.0, False), (80.0, False), (86.7, False), (86.9, True), (-86.9, True)])
+def test_the_whole_longitude_range_starts_where_the_300_km_circle_reaches_89_5_degrees(lat, full):
+    net = BoxNet([])
+    argo.argo_profiles_in_range(NOW, lat, 20.0, net)
+    assert ('longitude>=-180.000&longitude<=180.000' in urllib.parse.unquote(net.urls[0])) is full

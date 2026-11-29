@@ -1,10 +1,9 @@
 import datetime as dt
-import math
 
 from ..errors import ProductError
 from ..net import erddap_url, parse_erddap_csv
 from ..util import fnum, haversine_km, parse_time
-from .argo import longitude_ranges
+from .argo import search_box
 
 
 OSMC = 'https://osmc.noaa.gov/erddap'
@@ -35,13 +34,12 @@ def osmc_rows(net, query):
 
 def drifter_fixes_in_range(now, lat, lon, net, radius_km=DRIFTER_RADIUS_KM, hours=DRIFTER_HOURS):
     """Drifter observations of the last `hours` within radius_km of the position: the OSMC rows plus distance_km, nearest first."""
-    dlat = radius_km / 111.2
-    dlon = min(180.0, radius_km / (111.2 * max(math.cos(math.radians(lat)), 0.05)))
+    lat_lo, lat_hi, lon_ranges = search_box(lat, lon, radius_km)
     since = (now - dt.timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
     found = {}
-    for lo, hi in longitude_ranges(lon, dlon):
+    for lo, hi in lon_ranges:
         q = (f'{DRIFTER_FIELDS}&platform_type="DRIFTING BUOYS"&time>={since}'
-             f'&latitude>={lat - dlat:.3f}&latitude<={lat + dlat:.3f}&longitude>={lo:.3f}&longitude<={hi:.3f}')
+             f'&latitude>={lat_lo:.3f}&latitude<={lat_hi:.3f}&longitude>={lo:.3f}&longitude<={hi:.3f}')
         for r in osmc_rows(net, q):
             try:
                 flat, flon = float(r['latitude']), float(r['longitude'])

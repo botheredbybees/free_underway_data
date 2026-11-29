@@ -59,6 +59,10 @@ The first release.
   and keeps its exit code. A real `run` also takes a lock on `<state_file>.lock`: a run that starts while another uses the same
   state file prints `another run is already using <path>; nothing done` and exits 0. `check` reports
   `state file <path>: its folder is writable` or `... is NOT writable` (exit 1).
+- Argo and drifter searches near a pole missed records inside the radius, because the longitude half-width, computed from the
+  cosine of the latitude, explodes or is capped there. When the search circle reaches 89.5 degrees of latitude the whole longitude
+  range (-180 to 180) is asked for, and the great-circle distance filter keeps what is inside the radius. Queries at lower latitudes
+  are unchanged.
 
 ### Known limitations
 

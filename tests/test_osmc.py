@@ -178,3 +178,53 @@ def test_a_failure_part_way_through_the_drifter_loop_leaves_the_state_unchanged(
     monkeypatch.undo()
     rows = fetch_drifters(DRIFT_NOW, POS, drifter_net(), state=state)
     assert len(rows) == 3 and len(state['drifter_seen']) == 4 and state['drifter_last_new'] == 3
+
+
+# --- the search box near the poles (final review I8) -----------------------------------------------------------------
+
+import re
+import urllib.parse
+
+
+class DrifterBoxNet(FakeNet):
+    """Answers a drifter query only with the rows inside its latitude and longitude bounds, as the real ERDDAP does."""
+
+    def __init__(self, rows):
+        super().__init__([])
+        self.rows = rows
+
+    def get(self, url):
+        q = urllib.parse.unquote(url)
+        box = re.search(r'latitude>=(-?[\d.]+)&latitude<=(-?[\d.]+)&longitude>=(-?[\d.]+)&longitude<=(-?[\d.]+)', q)
+        self.urls.append(url)
+        lat_lo, lat_hi, lon_lo, lon_hi = (float(x) for x in box.groups())
+        keep = [r for r in self.rows if lat_lo <= float(r['latitude']) <= lat_hi and lon_lo <= float(r['longitude']) <= lon_hi]
+        if not keep:
+            raise ProductError('HTTP 404 from x: Not Found: Your query produced no matching results')
+        return FakeResponse(OSMC_HEAD + ''.join(
+            f"{r['platform_code']},DRIFTING BUOYS,X,2026-11-27T18:00:00Z,{r['latitude']},{r['longitude']},0.0,-1.5,1000.0\n"
+            for r in keep))
+
+
+@pytest.mark.parametrize('lat,far', [(88.0, (89.5, 150.0)), (89.9, (89.5, 150.0)), (-89.9, (-89.5, -150.0))])
+def test_drifters_near_a_pole_find_a_fix_150_degrees_of_longitude_away_that_is_inside_the_radius(lat, far):
+    net = DrifterBoxNet([{'platform_code': '9000001', 'latitude': str(far[0]), 'longitude': str(far[1])}])
+    got = osmc.drifter_fixes_in_range(DRIFT_NOW, lat, 0.0, net)
+    assert [r['platform_code'] for r in got] == ['9000001'] and got[0]['distance_km'] <= 500
+
+
+def test_the_polar_drifter_search_asks_for_the_whole_longitude_range_and_a_lower_latitude_does_not():
+    net = DrifterBoxNet([])
+    osmc.drifter_fixes_in_range(DRIFT_NOW, 88.0, 0.0, net)
+    assert len(net.urls) == 1 and 'longitude>=-180.000&longitude<=180.000' in urllib.parse.unquote(net.urls[0])
+    net = DrifterBoxNet([])
+    osmc.drifter_fixes_in_range(DRIFT_NOW, -45.0, 150.0, net)
+    q = urllib.parse.unquote(net.urls[0])
+    assert 'latitude>=-49.496&latitude<=-40.504&longitude>=143.641&longitude<=156.359' in q and '-180' not in q
+
+
+@pytest.mark.parametrize('lat,full', [(-70.0, False), (80.0, False), (84.9, False), (85.1, True), (-85.1, True)])
+def test_the_whole_longitude_range_starts_where_the_500_km_circle_reaches_89_5_degrees(lat, full):
+    net = DrifterBoxNet([])
+    osmc.drifter_fixes_in_range(DRIFT_NOW, lat, 20.0, net)
+    assert ('longitude>=-180.000&longitude<=180.000' in urllib.parse.unquote(net.urls[0])) is full

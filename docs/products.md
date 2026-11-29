@@ -158,7 +158,9 @@ Do not treat an empty `chlor_a_mg_m3` next to a box mean as a fault: the nearest
   Ifremer ERDDAP (`https://erddap.ifremer.fr/erddap/`, dataset `ArgoFloats`).
 - **What is sampled:** every profile within `radius_km` (default 300) of the ship in the last `days` (default 10). A profile is
   listed **once**, the first time the job sees it. A new voyage starts the list again. Each run writes at most 40 new profiles;
-  the rest follow in the next run.
+  the rest follow in the next run. The search is a box round the ship (the longitude width grows with the cosine of the
+  latitude); when the circle reaches 89.5 degrees of latitude or more (for example the ship at 87 N with the default radius) the
+  whole longitude range is searched, and the great-circle distance to `radius_km` decides what is kept.
 - **Update lag:** profiles reach the data centres within hours to a day or two. In a real run on 29 November 2026 the
   newest profile was 0.59 days old.
 - **Files:**
@@ -260,6 +262,7 @@ flag 3 or 4 are in the file because they are in the source; they are not recomme
   (`https://osmc.noaa.gov/erddap/`, dataset `OSMC_flattened`).
 - **What is sampled:** each run looks at the last 12 hours within `radius_km` (default 500) of the ship. The runs overlap on purpose, so one
   missed run loses nothing. An observation is written **once**, the first time it is seen. At most 20 buoys are checked per run.
+  Near a pole (the circle reaches 89.5 degrees of latitude) the whole longitude range is searched, as for Argo.
 - **Update lag:** hours. In the run at 45 S, 100 E on 29 November 2026 the newest observation was 2.1 hours old.
   Often no drifter is in range and nothing is written (no file).
 - **Checks:** a position that would need a speed of more than 15 km an hour from the buoy's own recent track (the last 48 hours) is dropped

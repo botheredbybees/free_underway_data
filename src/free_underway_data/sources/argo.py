@@ -49,18 +49,34 @@ def longitude_ranges(lon, dlon):
     return [(lo, hi)]
 
 
+POLAR_BOX_DEG = 89.5       # a search circle that reaches this latitude is searched over all longitudes
+
+
+def search_box(lat, lon, radius_km):
+    """(latitude low, latitude high, [(longitude low, longitude high), ...]) of the box that holds the circle round the position.
+
+    Away from the poles the longitude half-width is radius / (111.2 cos latitude). Near a pole that grows without limit (and is
+    wrong for a circle that holds the pole), so when the circle reaches 89.5 degrees, or cos(latitude) is tiny, every longitude is
+    searched and the great-circle distance filter that follows keeps only what is inside the radius."""
+    dlat = radius_km / 111.2
+    cos_lat = math.cos(math.radians(lat))
+    if abs(lat) + dlat >= POLAR_BOX_DEG or cos_lat < 1e-3:
+        return max(lat - dlat, -90.0), min(lat + dlat, 90.0), [(-180.0, 180.0)]
+    dlon = min(180.0, radius_km / (111.2 * max(cos_lat, 0.05)))
+    return lat - dlat, lat + dlat, longitude_ranges(lon, dlon)
+
+
 def argo_profiles_in_range(now, lat, lon, net, radius_km=ARGO_RADIUS_KM, days=ARGO_DAYS, dataset=ARGO_CORE_DATASET):
     """Profiles within radius_km of the position in the last days: [{platform_number, cycle_number, time, ..., distance_km}]."""
-    dlat = radius_km / 111.2
-    dlon = min(180.0, radius_km / (111.2 * max(math.cos(math.radians(lat)), 0.05)))
+    lat_lo, lat_hi, lon_ranges = search_box(lat, lon, radius_km)
     since = (now - dt.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
     fields = 'platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type'
     if dataset == ARGO_CORE_DATASET:
         fields += ',data_mode'                      # the synthetic BGC dataset has no data_mode
     found = {}
-    for lo, hi in longitude_ranges(lon, dlon):
+    for lo, hi in lon_ranges:
         q = (f'{fields}&time>={since}'
-             f'&latitude>={lat - dlat:.3f}&latitude<={lat + dlat:.3f}&longitude>={lo:.3f}&longitude<={hi:.3f}&distinct()')
+             f'&latitude>={lat_lo:.3f}&latitude<={lat_hi:.3f}&longitude>={lo:.3f}&longitude<={hi:.3f}&distinct()')
         try:
             _, _, rows = parse_erddap_csv(net.get(erddap_url(IFREMER, dataset, 'tabledap', q)).text)
         except ProductError as e:
