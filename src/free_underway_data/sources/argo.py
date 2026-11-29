@@ -168,7 +168,7 @@ def fetch_argo(now, pos, net, state=None, options=None, **_):
                                       days=(options or {}).get('days', ARGO_DAYS))
     note_platform_types(state, 'argo', profiles)
     new = [p for p in profiles if f"{p['platform_number']}:{p['cycle_number']}" not in seen_set]
-    out = []
+    out, newly_seen = [], []          # the state changes only after every profile worked: a failed run loses nothing
     for p in new[:ARGO_MAX_NEW_PER_RUN]:
         rows, _units = argo_levels(p['platform_number'], p['cycle_number'], net, ARGO_CORE_DATASET, ARGO_CORE_LEVEL_FIELDS)
         level = shallowest_with(rows, 'temp') or {}
@@ -179,7 +179,8 @@ def fetch_argo(now, pos, net, state=None, options=None, **_):
                     'source': f'Argo GDAC via Ifremer ERDDAP {ARGO_CORE_DATASET}'})
         out.append(('argo', ARGO_COLUMNS, row))
         out.extend(('argo_levels', ARGO_LEVEL_COLUMNS, lr) for lr in argo_level_rows(p, rows, ARGO_LEVEL_COLUMNS, ARGO_CORE_LEVEL_MAP))
-        seen.append(f"{p['platform_number']}:{p['cycle_number']}")
+        newly_seen.append(f"{p['platform_number']}:{p['cycle_number']}")
+    seen.extend(newly_seen)
     del seen[:-ARGO_SEEN_KEEP]
     state['argo_last_in_range'] = len(profiles)
     state['argo_last_new'] = len(new[:ARGO_MAX_NEW_PER_RUN])
@@ -196,7 +197,7 @@ def fetch_argo_bgc(now, pos, net, state=None, options=None, **_):
                                       days=(options or {}).get('days', ARGO_DAYS), dataset=ARGO_BGC_DATASET)
     note_platform_types(state, 'argo_bgc', profiles)
     new = [p for p in profiles if f"{p['platform_number']}:{p['cycle_number']}" not in seen_set]
-    out = []
+    out, newly_seen = [], []
     for p in new[:ARGO_BGC_MAX_NEW_PER_RUN]:
         rows, units = argo_levels(p['platform_number'], p['cycle_number'], net, ARGO_BGC_DATASET, ARGO_BGC_LEVEL_FIELDS)
         for name, _col, _qc, _digits, expected in ARGO_BGC_VARS:
@@ -215,7 +216,8 @@ def fetch_argo_bgc(now, pos, net, state=None, options=None, **_):
         out.append(('argo_bgc', ARGO_BGC_COLUMNS, row))
         out.extend(('argo_bgc_levels', ARGO_BGC_LEVEL_COLUMNS, lr)
                    for lr in argo_level_rows(p, rows, ARGO_BGC_LEVEL_COLUMNS, ARGO_BGC_LEVEL_MAP))
-        seen.append(f"{p['platform_number']}:{p['cycle_number']}")
+        newly_seen.append(f"{p['platform_number']}:{p['cycle_number']}")
+    seen.extend(newly_seen)
     del seen[:-ARGO_SEEN_KEEP]
     state['argo_bgc_last_in_range'] = len(profiles)
     state['argo_bgc_last_new'] = len(new[:ARGO_BGC_MAX_NEW_PER_RUN])

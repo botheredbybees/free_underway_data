@@ -47,6 +47,9 @@ The first release.
   a NaN position crashed with a traceback. Every source now goes through one check (finite numbers, latitude -90 to 90, longitude
   -360 to 360 wrapped into -180 to 180, otherwise "no position"), and a `fixed` position outside those limits is a
   configuration error.
+- A failure part-way through an Argo (core or BGC) or drifter run, for example an HTTP 503 on the third profile, left the profiles
+  already handled marked as seen although their rows were never written, so they were never listed again. The state now changes
+  only after every profile of the run was handled, so a failed run changes nothing and the next run lists them all.
 
 ### Known limitations
 

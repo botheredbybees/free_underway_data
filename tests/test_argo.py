@@ -223,3 +223,49 @@ def test_argo_bgc_writes_every_level_with_each_sensor_and_flag():
     assert levels[1]['doxy_umol_kg'] == '275.09' and levels[1]['doxy_qc'] == '3' and levels[1]['ph_qc'] == '4'
     assert levels[1]['temp_degC'] == '8.5965' and levels[1]['temp_qc'] == '8'    # an interpolated level keeps its flag 8
     assert levels[1]['bbp700_per_m'] == '0.0017925' and levels[1]['downwelling_par_umol_quanta_m2_s'] == '0.575'
+
+
+# --- a failed run changes nothing in the state (final review C2) --------------------------------------------------
+
+THREE_LIST = ('platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type,data_mode\n'
+              ',,UTC,degrees_north,degrees_east,,,\n'
+              '5900000,1,2026-11-26T13:00:00Z,-43.30,147.60,APEX,846,A\n'
+              '5900001,1,2026-11-26T13:00:00Z,-43.40,147.60,APEX,846,A\n'
+              '5900002,1,2026-11-26T13:00:00Z,-43.50,147.60,APEX,846,A\n')
+THREE_BGC_LIST = THREE_LIST.replace(',data_mode', '').replace(',A\n', '\n').replace('degrees_east,,,\n', 'degrees_east,,\n')
+
+
+def three_net(listing, levels, fail_on='5900002', bgc=False):
+    """The third profile's level query answers HTTP 503 until `fail_on` is None."""
+    answers = [] if fail_on is None else [(f'platform_number=%22{fail_on}%22', ProductError('erddap.ifremer.fr: HTTP 503'))]
+    return FakeNet(answers + [('distinct', listing), ('orderBy', levels)])
+
+
+def test_a_failure_on_the_third_core_profile_leaves_the_state_unchanged_and_the_next_run_lists_all_three():
+    state = {'argo_seen': ['1:1']}
+    with pytest.raises(ProductError, match='503'):
+        fetch_argo(NOW, POS, three_net(THREE_LIST, ARGO_LEVELS), state=state)
+    assert state['argo_seen'] == ['1:1'] and 'argo_last_new' not in state and 'argo_last_in_range' not in state
+    rows = fetch_argo(NOW, POS, three_net(THREE_LIST, ARGO_LEVELS, fail_on=None), state=state)
+    assert [r['platform_number'] for r in only(rows, 'argo')] == ['5900000', '5900001', '5900002']
+    assert state['argo_seen'] == ['1:1', '5900000:1', '5900001:1', '5900002:1'] and state['argo_last_new'] == 3
+    assert fetch_argo(NOW, POS, three_net(THREE_LIST, ARGO_LEVELS, fail_on=None), state=state) == []
+
+
+def test_a_failure_on_the_third_bgc_profile_leaves_the_state_unchanged_and_the_next_run_lists_all_three():
+    state = {}
+    with pytest.raises(ProductError, match='503'):
+        fetch_argo_bgc(NOW, POS, three_net(THREE_BGC_LIST, BGC_LEVELS), state=state)
+    assert state.get('argo_bgc_seen') == [] and 'argo_bgc_last_new' not in state and 'argo_bgc_last_in_range' not in state
+    rows = fetch_argo_bgc(NOW, POS, three_net(THREE_BGC_LIST, BGC_LEVELS, fail_on=None), state=state)
+    assert [r['platform_number'] for r in only(rows, 'argo_bgc')] == ['5900000', '5900001', '5900002']
+    assert state['argo_bgc_seen'] == ['5900000:1', '5900001:1', '5900002:1'] and state['argo_bgc_last_new'] == 3
+
+
+def test_a_bgc_units_failure_part_way_also_leaves_the_state_unchanged():
+    bad = BGC_LEVELS.replace('micromole/kg,,micromole/kg', 'mg/l,,micromole/kg', 1)
+    net = FakeNet([('platform_number=%225900001%22', bad), ('distinct', THREE_BGC_LIST), ('orderBy', BGC_LEVELS)])
+    state = {}
+    with pytest.raises(ProductError, match='units'):
+        fetch_argo_bgc(NOW, POS, net, state=state)
+    assert state.get('argo_bgc_seen') == []                 # the first profile was fine, the second was not

@@ -97,8 +97,7 @@ def fetch_drifters(now, pos, net, state=None, options=None, **_):
     seen_set = set(seen)
     fixes = drifter_fixes_in_range(now, pos[1], pos[2], net, radius_km=(options or {}).get('radius_km', DRIFTER_RADIUS_KM))
     new = [f for f in fixes if f"{f['platform_code']}:{f['time']}" not in seen_set]
-    state['drifter_last_in_range'] = len({f['platform_code'] for f in fixes})
-    out = []
+    out, newly_seen = [], []          # the state changes only after every fix was handled: a failed run loses nothing
     dropped = 0
     tracks = {}
     for f in new:
@@ -127,8 +126,10 @@ def fetch_drifters(now, pos, net, state=None, options=None, **_):
                'slp_hPa': fnum(slp, 1) if in_range(slp, SLP_RANGE_HPA) else '',
                'country': (f.get('country') or '').strip(), 'source': f'NOAA OSMC ERDDAP {OSMC_DATASET} (GTS drifting buoys)'}
         out.append(('drifters', DRIFTER_COLUMNS, row))
-        seen.append(f"{code}:{f['time']}")
+        newly_seen.append(f"{code}:{f['time']}")
+    seen.extend(newly_seen)
     del seen[:-DRIFTER_SEEN_KEEP]
+    state['drifter_last_in_range'] = len({f['platform_code'] for f in fixes})
     state['drifter_last_new'] = len(out)
     if dropped:
         state.setdefault('notes', {})['drifters'] = f'{dropped} observation(s) dropped: position jumps away from the drifter\'s own track'

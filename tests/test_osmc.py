@@ -159,3 +159,22 @@ def test_a_drifter_that_cannot_be_checked_is_tried_again_next_run():
     assert {r[2]['platform_code'] for r in rows} == {'7810060'} and all('4804064' not in s for s in state['drifter_seen'])
     again = fetch_drifters(DRIFT_NOW + dt.timedelta(hours=3), POS, drifter_net(), state=state)
     assert {r[2]['platform_code'] for r in again} == {'4804064'}
+
+
+def test_a_failure_part_way_through_the_drifter_loop_leaves_the_state_unchanged(monkeypatch):
+    from free_underway_data.sources import osmc
+    calls = []
+
+    def boom_on_second(when, lat, lon, track, **kw):
+        calls.append(when)
+        if len(calls) == 2:
+            raise RuntimeError('unexpected problem on the second fix')
+        return True
+    monkeypatch.setattr(osmc, 'position_is_consistent', boom_on_second)
+    state = {'drifter_seen': ['old:1']}
+    with pytest.raises(RuntimeError):
+        fetch_drifters(DRIFT_NOW, POS, drifter_net(), state=state)
+    assert state['drifter_seen'] == ['old:1'] and 'drifter_last_new' not in state and 'drifter_last_in_range' not in state
+    monkeypatch.undo()
+    rows = fetch_drifters(DRIFT_NOW, POS, drifter_net(), state=state)
+    assert len(rows) == 3 and len(state['drifter_seen']) == 4 and state['drifter_last_new'] == 3
