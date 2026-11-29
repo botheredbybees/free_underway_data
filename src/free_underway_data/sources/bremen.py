@@ -28,7 +28,8 @@
 #     of a cell, so the grid cannot tell them apart; the file itself declares 3413 and WGS 84.
 #
 # Land code: 120, as in the Antarctic file. In the Arctic file 120 also covers a pole hole: AMSR2 does not see the
-# pole, and every cell within about 91 km of it holds 120, so a ship there gets no concentration (the same as land).
+# pole, and every cell within 95 km of it holds 120 (measured on the files of 26 to 28 November 2026; the block reaches 99 to 126 km at its far
+# edge), so a ship there gets no concentration (the same as land) and a positive ice-edge distance (a known limitation).
 # Concentration is 0 to 100 and a cell below SEA_ICE_EDGE_PCT counts as open water for the edge distance.
 import datetime as dt
 import fnmatch

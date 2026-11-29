@@ -84,8 +84,8 @@ Rules that hold for every product:
   06:08 UTC the newest file was for 27 November (`product_age_days` 2.26). Expect two days or so.
 - **Reach of the grid:** the Antarctic grid is a square and reaches only to about 55 S at the middle of its edges. Where the ship is
   outside it (in the check run at 45 S, 100 E) the concentration is empty and the distance to the edge is still given. Where the
-  ship is on land, or in the hole at the North Pole that the satellite cannot see (about 90 km round the pole), the concentration
-  is empty. For a ship that never goes near ice, leave the product out.
+  ship is on land, or in the hole at the North Pole that the satellite cannot see (see "Limitation: the Arctic pole hole" below), the
+  concentration is empty. For a ship that never goes near ice, leave the product out.
 - **Files:** `bremen_amsr2/sea_ice/sea_ice_<date>.csv`. One row per run. The file that was downloaded is kept in `cache_dir` for seven days, then deleted; the tool deletes only its own downloads (`asi-AMSR2-*.tif` and their `.part` temporaries), so `cache_dir` may be a folder that holds other files. In InfluxDB the points carry the tag `dataset=asi-AMSR2-s3125-v5.4` for the Antarctic grid and `dataset=asi-AMSR2-n3125-v5.4` for a row read from the Arctic grid (its `source` ends `(Arctic grid)`).
 
 | Column | Unit | Meaning |
@@ -101,6 +101,13 @@ Rules that hold for every product:
 A row from a real run at 60 S, 140 E: concentration 0, 3 by 3 mean 0, `ice_edge_distance_km` 432.8 (the ice edge was 433 km
 away).
 
+- **Limitation: the Arctic pole hole.** The satellite does not see the pole, and the Bremen Arctic file codes the cells round it
+  120, the same code as land. In the daily files of 26, 27 and 28 November 2026 every cell within 95 km of the pole holds 120
+  (the nearest other cell is 95 km away, and the block reaches 99 to 126 km at its far edge). A ship inside it gets an empty
+  concentration (correct: there is none) **and a positive `ice_edge_distance_km`, which says "outside the ice" although the ship is
+  in pack ice**: with the file of 28 November 2026, 89.9 N 0 E gives +85.3 km and 89.5 N 30 E gives +42.2 km, while 88.5 N 0 E, outside
+  the hole, gives concentration 100 and -724.9 km. Do not use the sign of the distance for a ship within about 130 km of the North Pole.
+  The tool does not change the value there. (Land has the same ambiguity, but a ship is rarely on land.)
 - **Empty means:** no value for the ship's cell (see "Reach of the grid"). The distance can be empty too, if the grid holds no cell of the other kind.
 - **NetCDF:** `sea_ice_<voyage>.nc`; see the table in "NetCDF files".
 

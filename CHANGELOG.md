@@ -109,6 +109,10 @@ The first release.
   account variables are set as repository secrets.
 - The `erddap` and `influx` position adapters have been tested against stand-in servers only. The `openvdm` voyage adapter
   has been tested against a stand-in that answers like OpenVDM's `getCruiseID` service, not against a real OpenVDM server.
+- Arctic pole hole: the Bremen Arctic file codes the cells round the North Pole (every cell within 95 km of it in the files of
+  26 to 28 November 2026, up to 99 to 126 km at the far edge) 120, the code for land. A ship inside gets an empty
+  `sea_ice_concentration_pct` and a positive `ice_edge_distance_km`, which reads as "outside the ice" although the ship is in pack
+  ice (89.9 N 0 E gives +85.3 km). Do not use the sign of the distance within about 130 km of the pole; see `docs/products.md`.
 - A CSV row that was cut off exactly at the end of a cell, so that it still has the right number of cells, cannot be detected.
   A row with too few or too many cells is left out of the NetCDF and InfluxDB output (with a warning) and never glued to the next
   row. The CSV file itself is not repaired.
