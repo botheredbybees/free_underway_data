@@ -138,8 +138,9 @@ away).
 ## `chlorophyll_noaa20`
 
 - **Source:** VIIRS NOAA-20 chlorophyll-a, near real time, daily, 4 km (`noaacwN20VIIRSchlaDaily`), NOAA NESDIS, served by NOAA CoastWatch ERDDAP (`https://coastwatch.noaa.gov/erddap/`).
-  The dataset was `nesdisVHNnoaa20chlaDaily` on `coastwatch.pfeg.noaa.gov` until 29 November 2026, when that address began to answer
-  302 to this one; rows and InfluxDB points written before then carry the old name.
+  The dataset was `nesdisVHNnoaa20chlaDaily` on `coastwatch.pfeg.noaa.gov`; by 29 November 2026 that address answered
+  302 to this one (the day the move was seen; when it began is not known). Rows and InfluxDB points written before the package
+  changed carry the old name.
 - **What is sampled:** the nearest cell, and the mean and the valid fraction of a box 0.2 degree on a side (the cells within 0.1 degree of the ship).
 - **Update lag:** days to weeks. On 29 November 2026 the newest day on the server was 17 November (`product_age_days` 11.76).
   Cloud, low sun and ice leave most cells empty.
