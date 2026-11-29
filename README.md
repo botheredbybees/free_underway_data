@@ -117,6 +117,9 @@ environment. `docs/quickstart.md` goes through it step by step, including how to
 - `docs/products.md`: each of the ten products: source, lag, options, files, columns and units, the Argo quality flags, NetCDF names.
 - `docs/merge-cookbook.md`: joining the context to your own underway product (pandas and xarray).
 - `docs/terms.md`: the terms of each data source and the attribution lines. **Read before you publish anything.**
+- `docs/sops/README.md`: the standard operating procedures for a ship's data officer: install, update, roll back, connect to the
+  ship's systems, send the files ashore, operate and monitor, start and end a voyage, troubleshoot, credentials, recover and
+  rebuild, and what to check before publishing.
 - `docs/development.md`: setting up to work on the code, running the tests, and checking a NetCDF file against the CF conventions.
 - `examples/`: `fake_ship` (no ship needed) and `ship_with_openvdm.yaml`.
 
