@@ -72,3 +72,11 @@ def test_rows_are_sorted_by_ship_time(tmp_path):
     out = netcdf.build_product(str(folder), "TEST01", "sst_mur", {})
     with netCDF4.Dataset(out) as ds:
         assert float(ds["latitude"][0]) == -60.5 and float(ds["latitude"][1]) == -60.6
+
+
+def test_to_chars_gives_fixed_width_characters_padded_with_nul_and_does_not_need_netcdf4_helpers():
+    from free_underway_data.sinks.netcdf import to_chars
+    out = to_chars([b"ab", b"c", b""], 3)
+    assert out.shape == (3, 3) and out.dtype == np.dtype("S1")
+    assert [b"".join(row).rstrip(b"\x00") for row in out.tolist()] == [b"ab", b"c", b""]
+    assert out[0].tolist() == [b"a", b"b", b""]            # numpy shows the NUL pad as an empty byte string

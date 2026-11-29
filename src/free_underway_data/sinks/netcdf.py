@@ -73,13 +73,22 @@ def global_attributes(ds, meta, voyage, title, times, lats, lons, featuretype):
         ds.geospatial_lon_min, ds.geospatial_lon_max = min(gn), max(gn)
 
 
+def to_chars(byte_strings, width):
+    """Byte strings as a (count, width) array of single characters, padded with NUL.
+
+    Plain numpy on purpose: `netCDF4.stringtochar` fails with an AttributeError in netCDF4 1.7.4 together with numpy 2.2 (seen on
+    Python 3.10), and this does the same job without it."""
+    packed = np.array(list(byte_strings), dtype=f"S{width}")
+    return packed.view("S1").reshape(len(packed), width)
+
+
 def char_scalar(ds, name, text, dimname, **attrs):
     """A scalar string stored as a character array (the form every NetCDF reader understands)."""
-    import netCDF4
-    width = max(len(text), 1)
+    raw = text.encode("utf-8")
+    width = max(len(raw), 1)
     ds.createDimension(dimname, width)
     v = ds.createVariable(name, "S1", (dimname,))
-    v[:] = netCDF4.stringtochar(np.array([text.ljust(width)], dtype=f"S{width}"))[0]
+    v[:] = to_chars([raw.ljust(width)], width)[0]
     for k, val in attrs.items():
         setattr(v, k, val)
 
@@ -119,11 +128,11 @@ def build_trajectory(path, voyage, product, rows, meta, malformed=0):
         age[:] = [to_float(r.get("product_age_days")) for r in rows]
         age.units, age.long_name = "days", "age of the product when sampled"
         age.coordinates = "time latitude longitude"
-        texts = [r.get("source", "") or "" for r in rows]
+        texts = [(r.get("source", "") or "").encode("utf-8") for r in rows]
         width = max([len(x) for x in texts] + [1])
         ds.createDimension("source_strlen", width)
         src = ds.createVariable("source", "S1", ("obs", "source_strlen"))
-        src[:] = netCDF4.stringtochar(np.array(texts, dtype=f"S{width}"))     # fixed-width characters: the CF checker rejects NetCDF-4 strings
+        src[:] = to_chars(texts, width)     # fixed-width characters: the CF checker rejects NetCDF-4 strings
         src.long_name = "data source"
         src.coordinates = "time latitude longitude"
         for col, name, dtype, units, long_name, std, vmin, vmax in spec["vars"]:
@@ -142,12 +151,11 @@ QC_FLAG_MEANINGS = "not_checked good probably_good probably_bad bad changed not_
 
 def char_array(ds, name, texts, dim, **attrs):
     """One string per element of `dim`, stored as fixed-width characters (never NetCDF-4 variable-length strings)."""
-    import netCDF4
     data = [(t or "").strip().encode("utf-8") for t in texts]
     width = max([len(b) for b in data] + [1])
     ds.createDimension(f"{name}_strlen", width)
     v = ds.createVariable(name, "S1", (dim, f"{name}_strlen"))
-    v[:] = netCDF4.stringtochar(np.array(data, dtype=f"S{width}"))
+    v[:] = to_chars(data, width)
     for k, val in attrs.items():
         setattr(v, k, val)
     return v
