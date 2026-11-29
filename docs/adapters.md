@@ -59,8 +59,10 @@ finite numbers with a latitude of -90 to 90 and a longitude of -360 to 360 (writ
 
 Reads the end of a CSV file (the last 64 KB) and takes the last row that has a valid time, latitude and longitude. The file is
 rebuilt in place, so its last line may be cut off in the middle of a number (`140.12` of `140.12345`, which would put the ship in
-the wrong place). The last line is therefore used only when the file ends with a newline, and every line used must have as many
-cells as the header line; otherwise the line before it is used. Keys:
+the wrong place). The last line is therefore used only when the file ends with a line break (`\n`, `\r\n` or a lone `\r`), and every line used
+must have as many cells as the header line; otherwise the line before it is used. Lines are read as CSV, so a quoted comma
+(`"a,b"`) is one cell. If the header ends with empty names (a trailing comma), a row may have those trailing cells or leave them
+off. An empty last value in a row is a real cell and is not trimmed. A UTF-8 byte order mark at the start of the file is ignored. Keys:
 
 - `path`: the file. `{voyage_dir}` is replaced by `<output.root>/<voyage ID>`.
 - `columns`: the names, in the header line of the file, of the `time`, `latitude` and `longitude` columns.

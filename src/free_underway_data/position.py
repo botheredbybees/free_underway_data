@@ -1,3 +1,4 @@
+import csv
 import datetime as dt
 import math
 import os
@@ -25,14 +26,24 @@ def validate_position(t, lat, lon):
     return t, flat, flon
 
 
+def _cells(line):
+    """One CSV line as a list of cells (a quoted comma is part of its cell); a line that is not valid CSV gives []."""
+    try:
+        return next(csv.reader([line]), [])
+    except csv.Error:
+        return []
+
+
 def read_position(path, now, columns, time_format, max_age_hours=3.0):
     """Last valid (time, lat, lon) in the underway merger 1-minute CSV, or raise NoPosition.
 
     Only the tail of the file is read. The file is rebuilt in place every hour, so its last line may be cut off in the middle of
-    a number: a line is used only if the file ends with a newline after it and it has as many cells as the header."""
+    a number: a line is used only if the file ends with a line break after it and it has as many cells as the header (cells are
+    read as CSV, so a quoted comma is one cell). A header that ends in empty names (trailing commas) also accepts rows written
+    without those trailing cells. A UTF-8 byte order mark at the start of the file is ignored."""
     try:
         with open(path, 'rb') as f:
-            header = f.readline().decode('utf-8', 'replace').strip().split(',')
+            first = f.read(65536).decode('utf-8-sig', 'replace').splitlines()
             f.seek(0, os.SEEK_END)
             size = f.tell()
             start = max(size - 65536, 0)
@@ -42,18 +53,23 @@ def read_position(path, now, columns, time_format, max_age_hours=3.0):
         raise NothingToDo(f'cannot read {path}: it does not exist yet')
     except OSError as e:
         raise NoPosition(f'cannot read {path}: {e}')
+    header = _cells(first[0].strip() if first else '')
     try:
         i_t, i_lat, i_lon = (header.index(c) for c in columns)
     except ValueError:
         raise NoPosition(f'{path}: columns {columns} not all in the header')
+    empty_tail = 0
+    while empty_tail < len(header) and header[len(header) - 1 - empty_tail] == '':
+        empty_tail += 1
+    complete = {len(header), len(header) - empty_tail}            # a row may leave off the trailing empty columns
     tail = text.splitlines()
     if tail and not text.endswith(('\n', '\r')):
         tail.pop()                      # the file does not end with a newline: the last line may be cut off
     if tail and start > 0:
         tail.pop(0)                     # the tail began in the middle of a line
     for line in reversed(tail):
-        cells = line.split(',')
-        if len(cells) != len(header):
+        cells = _cells(line)
+        if len(cells) not in complete:
             continue
         try:
             t = dt.datetime.strptime(cells[i_t], time_format).replace(tzinfo=dt.timezone.utc)

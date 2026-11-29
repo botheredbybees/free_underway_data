@@ -153,6 +153,93 @@ def test_a_line_with_the_wrong_number_of_cells_is_skipped(tmp_path):
     assert read_position(p, NOW, **CUT_COLS)[1:] == (-60.5, 140.12345)
 
 
+# --- the header and the rows are read as CSV (second review I-C, M-11) -------------------------------------------------
+
+TIME_FORMAT = "%Y-%m-%d %H:%M"
+TRAILING = 'time_utc,latitude,longitude,speed,'                 # a header with a trailing comma: an empty last column name
+CSV_COLS = dict(columns=('time_utc', 'latitude', 'longitude'), time_format=TIME_FORMAT)
+
+
+def at(path, text, now=NOW):
+    path.write_bytes(text if isinstance(text, bytes) else text.encode())
+    return read_position(path, now, **CSV_COLS)
+
+
+def test_a_header_with_a_trailing_comma_and_rows_with_it_is_read(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', TRAILING + '\n2026-11-27 19:40,-60.5,140.1,9.1,\n2026-11-27 19:41,-60.6,140.2,9.2,\n')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)
+
+
+def test_a_header_with_a_trailing_comma_and_rows_without_it_is_read(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', TRAILING + '\n2026-11-27 19:40,-60.5,140.1,9.1\n2026-11-27 19:41,-60.6,140.2,9.2\n')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)
+
+
+def test_an_empty_last_value_in_a_row_is_a_real_cell_not_trimmed(tmp_path):
+    # the header has no trailing comma, so a row ending in a comma has one cell too many and is skipped: empty cells are not stripped
+    head = 'time_utc,latitude,longitude,speed'
+    p = tmp_path / 'p.csv'
+    t, lat, lon = at(p, head + '\n2026-11-27 19:40,-60.5,140.1,9.1\n2026-11-27 19:41,-60.6,140.2,\n')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)                 # four cells, the last one empty: a complete row
+    t, lat, lon = at(p, head + '\n2026-11-27 19:40,-60.5,140.1,9.1\n2026-11-27 19:41,-60.6,140.2,9.1,\n')
+    assert t.minute == 40                                              # five cells for a four-column header: skipped
+
+
+def test_a_cut_line_is_still_refused_with_a_trailing_comma_header(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', TRAILING + '\n2026-11-27 19:40,-60.5,140.1,9.1,\n2026-11-27 19:41,-60.6,14')
+    assert (lat, lon, t.minute) == (-60.5, 140.1, 40)
+    t, lat, lon = at(tmp_path / 'p.csv', TRAILING + '\n2026-11-27 19:40,-60.5,140.1,9.1,\n2026-11-27 19:41,-60.6,14\n')
+    assert t.minute == 40                                              # too few cells even with the newline
+
+
+def test_a_quoted_comma_in_a_field_does_not_break_the_row(tmp_path):
+    head = 'time_utc,latitude,longitude,note'
+    t, lat, lon = at(tmp_path / 'p.csv', head + '\n2026-11-27 19:40,-60.5,140.1,"a,b"\n2026-11-27 19:41,-60.6,140.2,"x, y, z"\n')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)
+    t, lat, lon = at(tmp_path / 'q.csv', 'time_utc,"note, long",latitude,longitude\n2026-11-27 19:41,"a,b",-60.6,140.2\n')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)                 # a quoted comma in the header name too
+
+
+def test_crlf_line_endings_are_read(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', 'time_utc,latitude,longitude\r\n2026-11-27 19:40,-60.5,140.1\r\n2026-11-27 19:41,-60.6,140.2\r\n')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)
+
+
+def test_a_file_that_ends_with_a_lone_cr_counts_as_terminated(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', 'time_utc,latitude,longitude\r2026-11-27 19:40,-60.5,140.1\r2026-11-27 19:41,-60.6,140.2\r')
+    assert (lat, lon, t.minute) == (-60.6, 140.2, 41)                 # the last line is complete: a CR ended it
+    t, lat, lon = at(tmp_path / 'q.csv', 'time_utc,latitude,longitude\r2026-11-27 19:40,-60.5,140.1\r2026-11-27 19:41,-60.6,140.2')
+    assert t.minute == 40                                              # no ending at all: the last line may be cut off
+
+
+def test_a_blank_trailing_line_is_ignored(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', 'time_utc,latitude,longitude\n2026-11-27 19:40,-60.5,140.1\n\n\n')
+    assert (lat, lon, t.minute) == (-60.5, 140.1, 40)
+
+
+def test_a_utf8_bom_at_the_start_does_not_hide_the_first_column(tmp_path):
+    t, lat, lon = at(tmp_path / 'p.csv', b'\xef\xbb\xbftime_utc,latitude,longitude\n2026-11-27 19:40,-60.5,140.1\n')
+    assert (lat, lon, t.minute) == (-60.5, 140.1, 40)
+
+
+def test_a_real_shaped_130_column_file_behaves_as_before(tmp_path):
+    names = ['_time'] + [f'sensor_{i}-[u]' for i in range(1, 127)] + ['latitude-[deg]', 'longitude-[deg]', 'last']     # 130 columns
+    assert len(names) == 130
+
+    def row(minute, lat, lon):
+        cells = [f'2026-11-27 19:{minute:02d}'] + ['1.5'] * 126 + [lat, lon, '7']
+        return ','.join(cells)
+    head = ','.join(names)
+    p = tmp_path / 'p.csv'
+    cols = dict(columns=('_time', 'latitude-[deg]', 'longitude-[deg]'), time_format=TIME_FORMAT)
+    p.write_text(head + '\n' + row(40, '-60.5', '140.1') + '\n' + row(41, '-60.6', '140.2') + '\n')
+    assert read_position(p, NOW, **cols)[1:] == (-60.6, 140.2)
+    p.write_text(head + '\n' + row(40, '-60.5', '140.1') + '\n' + row(41, '-60.6', '140.2')[:-30])        # cut off: no newline
+    assert read_position(p, NOW, **cols)[1:] == (-60.5, 140.1)
+    p.write_text(head + '\n' + row(40, '-60.5', '140.1') + '\n' + row(41, '-60.6', '140.2') + ',extra\n')   # one cell too many
+    assert read_position(p, NOW, **cols)[1:] == (-60.5, 140.1)
+
+
 # --- every position source is range-checked (final review I1) ----------------------------------------------------
 
 from free_underway_data.position import validate_position

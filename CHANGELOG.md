@@ -113,6 +113,10 @@ The first release.
 - A state file that could not be saved printed a warning but the run still exited 0, so cron and the health check never saw it
   while every later run repeated the Argo profiles. The run now exits 1 (the warning says `the CSV files were written`);
   `--dry-run` never saves the state and is not affected.
+- The position CSV rule "as many cells as the header" refused files that are well formed: a header with a trailing comma, and rows
+  with a quoted comma in a field (`no valid position`). Header and rows are now read as CSV (a quoted comma is one cell), a header
+  with trailing empty names accepts rows with or without them, a file that ends with a lone `\r` counts as terminated, and a UTF-8
+  byte order mark no longer hides the first column name (`_time`).
 
 ### Known limitations
 
