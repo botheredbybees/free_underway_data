@@ -25,6 +25,6 @@ free-underway-data = "free_underway_data.cli:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "examples"]
 addopts = "-m 'not network'"
 markers = ["network: needs the internet (deselected by default; run with -m network)"]

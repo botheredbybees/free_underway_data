@@ -24,8 +24,16 @@ stand-in server on the same computer).
 | [Recover and rebuild](recover-and-rebuild.md) | Data officer | A file, the state file or an InfluxDB bucket was lost or damaged |
 | [Publish derived data](publish-derived-data.md) | Data officer | Before anything made from these files leaves the ship or your institution |
 
-Procedures for the people who change the program itself (add a data source, add an output, make a release) are kept apart
-from these.
+## The SOPs for a maintainer
+
+These are for the people who change the program itself. They assume you can read and write Python, and they are followed
+in a copy of the repository, not on a ship. Read [CONTRIBUTING](../../CONTRIBUTING.md) first.
+
+| SOP | Who | When |
+|---|---|---|
+| [Add a source](add-a-source.md) | Maintainer | A new data product (a free public source with a value at the ship's position) is to be added; it adds a made-up product end to end and lists every place a product must be registered |
+| [Add an output](add-an-output.md) | Maintainer | The rows or the CSV files are to be delivered somewhere new (another file format, a database, a service); it adds a small `jsonl` output end to end |
+| [Release](release.md) | Maintainer | `main` holds changes that data officers should have: version, changelog, tests, package, tag, announcement |
 
 ## Which SOP do I need?
 
@@ -38,6 +46,9 @@ from these.
 - **Someone wants to use the data in a paper, a web page or a shared data set:** [Publish derived data](publish-derived-data.md).
 - **A password or token was typed somewhere it should not be, or has to be changed:** [Credentials](credentials.md).
 - **Just checking it is healthy:** [Operate and monitor](operate-and-monitor.md).
+- **I want to add a new data product to the tool:** [Add a source](add-a-source.md).
+- **I want the tool to write its rows to a new kind of file or service:** [Add an output](add-an-output.md).
+- **I am making a new version of the tool:** [Release](release.md). What changed in each version is in [the changelog](../../CHANGELOG.md).
 
 ## The template every SOP follows
 

@@ -119,8 +119,10 @@ environment. `docs/quickstart.md` goes through it step by step, including how to
 - `docs/terms.md`: the terms of each data source and the attribution lines. **Read before you publish anything.**
 - `docs/sops/README.md`: the standard operating procedures for a ship's data officer: install, update, roll back, connect to the
   ship's systems, send the files ashore, operate and monitor, start and end a voyage, troubleshoot, credentials, recover and
-  rebuild, and what to check before publishing.
+  rebuild, and what to check before publishing. It also holds the three procedures for maintainers: add a data source, add an
+  output, make a release.
 - `docs/development.md`: setting up to work on the code, running the tests, and checking a NetCDF file against the CF conventions.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, test and propose a change (including a new source). [CHANGELOG.md](CHANGELOG.md): what changed in each version, and what is not yet tested.
 - `examples/`: `fake_ship` (no ship needed) and `ship_with_openvdm.yaml`.
 
 ## Licence

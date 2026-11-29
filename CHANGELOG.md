@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to this tool are listed here, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/):
+a change to a setting in the configuration file, or to the name or order of a CSV column, is a **breaking** change and is listed
+under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
+before you update ([docs/sops/update.md](docs/sops/update.md)).
+
+## 0.1.0 - 2026-11-29
+
+The first release.
+
+### Added
+
+- Ten products sampled at the ship's position, each written to a daily CSV file in the voyage folder: `sea_ice`, `sst_mur`,
+  `chlorophyll_noaa20`, `argo`, `argo_bgc`, `drifters` (no account needed) and `currents_sea_level`, `waves`,
+  `chlorophyll_copernicus`, `sst_ostia` (a free Copernicus Marine account). Every row carries the product's valid time, its age in
+  days and its source. An empty field means no value; nothing is interpolated.
+- A choice of hemisphere for sea ice (`products.sea_ice.hemisphere`: `antarctic`, `arctic`, `both` or `none`).
+- Three outputs: the CSV files (the record), CF-1.8 NetCDF files built from them (`output.netcdf`, and the `netcdf` command), and
+  InfluxDB 2 points (`output.influx`, and the `backfill` command).
+- Four commands: `run` (with `--dry-run`), `check`, `netcdf` and `backfill`, with exit code 0 for fine or nothing to do yet,
+  1 for a run that did not work and 2 for a wrong configuration.
+- Adapters for the voyage (`openvdm`, `fixed`, `command`, `date`) and for the ship's position (`csv`, `erddap`, `influx`, `fixed`).
+- Validation of the configuration: every problem is listed at once, an unknown setting is an error that names the setting and
+  the known ones, and a password or token written in the file is refused.
+- Standard operating procedures for a ship's data officer (`docs/sops/`: install, update, roll back, integrate, send ashore,
+  operate, voyage start and end, troubleshoot, credentials, recover, publish) and for maintainers (add a source, add an output,
+  release), with two tested worked examples in `examples/`.
+- Tests: the unit suite, golden tests that compare the CSV output with the script this tool grew out of (they skip unless
+  `LEGACY_SIDECAR_DIR` is set), a CF-checker test of every NetCDF product, and a weekly smoke test against the real servers
+  (`pytest -m network tests/smoke`, run by `.github/workflows/smoke.yml`).
+
+### Changed
+
+- Nothing: this is the first release.
+
+### Known limitations
+
+- The four Copernicus Marine products have not been run end to end against the real Copernicus Marine service from this
+  repository. They are tested against recorded and stubbed data only, and the weekly smoke test covers them only when the two
+  account variables are set as repository secrets.
+- The `erddap` and `influx` position adapters have been tested against stand-in servers only. The `openvdm` voyage adapter
+  has been tested against a stand-in that answers like OpenVDM's `getCruiseID` service, not against a real OpenVDM server.
+- A CSV row that was cut off exactly at the end of a cell, so that it still has the right number of cells, cannot be detected.
+  A row with too few or too many cells is left out of the NetCDF and InfluxDB output (with a warning) and never glued to the next
+  row. The CSV file itself is not repaired.
+- `run --now` with a time in the past writes today's values with a negative `product_age_days`. `--now` is for testing only.
+- `run --voyage OTHER` for a voyage that is not the current one replaces the state file's list of Argo profiles and drifter
+  observations already seen, so the next normal run lists them again as new rows. Use a separate state file for such a run.
+- A state file that cannot be read is treated as lost without a message, and `check` ends with exit code 0 even when a data
+  server did not answer (it prints `unreachable` for it).
+- A package built from the source (the wheel and the source archive) holds the program and its tests, not the documents or the
+  `examples/` folder (the fake ship, the example configurations). Those are in the repository.

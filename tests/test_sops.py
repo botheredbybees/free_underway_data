@@ -15,9 +15,9 @@ HEADINGS = ["## Purpose", "## When to use it", "## Before you start", "## Steps"
 EXPECTED_SHIP = {"install", "update", "rollback-and-uninstall", "integrate-with-ship-systems", "send-outputs-ashore",
                  "operate-and-monitor", "voyage-start-and-end", "troubleshoot", "credentials", "recover-and-rebuild",
                  "publish-derived-data"}
-EXPECTED_MAINTAINER = {"add-a-source", "add-an-output", "release"}      # written separately; not required yet
+EXPECTED_MAINTAINER = {"add-a-source", "add-an-output", "release"}
 COMMANDS = ("run", "check", "backfill", "netcdf", "--version", "--help")
-DOC_FILES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md")), *sorted((ROOT / "docs" / "sops").glob("*.md")),
+DOC_FILES = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs").glob("*.md")), *sorted((ROOT / "docs" / "sops").glob("*.md")),
              *sorted((ROOT / "examples").rglob("*.md"))]
 
 
@@ -25,11 +25,11 @@ def sop_files():
     return [p for p in SOPS if p.name != "README.md"]
 
 
-def test_every_ship_sop_exists_and_is_in_the_index():
+def test_every_sop_exists_and_is_in_the_index():
     names = {p.stem for p in sop_files()}
-    assert EXPECTED_SHIP <= names
+    assert EXPECTED_SHIP | EXPECTED_MAINTAINER <= names
     index = (ROOT / "docs/sops/README.md").read_text()
-    for n in EXPECTED_SHIP:
+    for n in EXPECTED_SHIP | EXPECTED_MAINTAINER:
         assert f"({n}.md)" in index, n
 
 
@@ -87,10 +87,52 @@ def test_the_sops_use_commands_at_all():
     assert n >= 25, n
 
 
-@pytest.mark.parametrize("path", [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md")), *sop_files(), SOPS[0].parent / "README.md"],
-                         ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs").glob("*.md")),
+                                  *sop_files(), SOPS[0].parent / "README.md"], ids=lambda p: str(p.relative_to(ROOT)))
 def test_relative_links_resolve(path):
     for target in re.findall(r"\]\(([^)#\s]+?)(?:#[^)]*)?\)", path.read_text()):
         if re.match(r"[a-z]+://", target) or target.startswith("mailto:"):
             continue
         assert (path.parent / target).exists(), f"{path.name}: broken link {target}"
+
+
+def test_the_readme_links_the_contributing_guide_and_the_changelog():
+    text = (ROOT / "README.md").read_text()
+    assert "](CONTRIBUTING.md)" in text and "](CHANGELOG.md)" in text
+
+
+def test_the_changelog_has_an_entry_for_the_current_version():
+    from free_underway_data import __version__
+    text = (ROOT / "CHANGELOG.md").read_text()
+    assert re.search(rf"^## {re.escape(__version__)}( - \d{{4}}-\d{{2}}-\d{{2}})?$", text, re.M), f"no '## {__version__} - <date>' heading"
+
+
+def test_contributing_points_at_the_three_maintainer_sops():
+    text = (ROOT / "CONTRIBUTING.md").read_text()
+    for name in EXPECTED_MAINTAINER:
+        assert f"docs/sops/{name}.md" in text, name
+
+
+def dedent(block):
+    import textwrap
+    return textwrap.dedent(block).strip("\n")
+
+
+@pytest.mark.parametrize("sop, folder", [("add-a-source", "add_a_source"), ("add-an-output", "add_an_output")])
+def test_the_python_in_a_worked_example_sop_is_the_tested_code(sop, folder):
+    """Every ```python block in the two worked-example SOPs is a piece of a file in examples/<folder>/ (so the page cannot drift
+    from the tested code). A block that is an illustration and not from the files is marked with <!-- illustration -->."""
+    text = (ROOT / "docs" / "sops" / f"{sop}.md").read_text()
+    sources = "\n".join(p.read_text() for p in sorted((ROOT / "examples" / folder).glob("*.py")))
+    n = 0
+    for m in re.finditer(r"(<!-- illustration[^>]*-->\s*\n)?^[ ]*```python\n(.*?)^[ ]*```", text, re.S | re.M):
+        if m.group(1):
+            continue
+        n += 1
+        assert dedent(m.group(2)) in sources, f"{sop}.md: a python block is not in examples/{folder}/:\n{dedent(m.group(2))[:300]}"
+    assert n >= 2, "the SOP should show the example code"
+
+
+@pytest.mark.parametrize("path", sop_files(), ids=lambda p: p.stem)
+def test_no_template_markers_are_left_in_a_sop(path):
+    assert not re.search(r"@@(FILE|EXCERPT|DIFF|TABLE)", path.read_text())
