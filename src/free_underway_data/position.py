@@ -99,7 +99,8 @@ def _influx_reader(cfg, post, environ):
     return read
 
 
-def make_position_reader(cfg, get=requests.get, post=requests.post, environ=os.environ):
+def make_position_reader(cfg, get=None, post=None, environ=os.environ):
+    get, post = get or requests.get, post or requests.post
     kind = cfg["source"]
     if kind == "csv":
         c = cfg["columns"]

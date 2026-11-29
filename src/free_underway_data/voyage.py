@@ -16,8 +16,9 @@ def _checked(value):
     return value
 
 
-def current_voyage(url, get=requests.get):
+def current_voyage(url, get=None):
     """The voyage OpenVDM is on. getCruiseID answers {"cruiseID": "202627010"}; anything else is an error, not a voyage."""
+    get = get or requests.get
     r = get(url, timeout=30)
     r.raise_for_status()
     try:
@@ -29,7 +30,7 @@ def current_voyage(url, get=requests.get):
     return voyage
 
 
-def resolve_voyage(cfg, now, get=requests.get, run=subprocess.run):
+def resolve_voyage(cfg, now, get=None, run=None):
     kind = cfg["source"]
     if kind == "openvdm":
         return current_voyage(cfg["url"], get)
@@ -38,6 +39,7 @@ def resolve_voyage(cfg, now, get=requests.get, run=subprocess.run):
     if kind == "date":
         return now.astimezone(dt.timezone.utc).strftime("%Y%m%d")
     # command: the config file is trusted local input; stdout is checked like any other voyage ID
+    run = run or subprocess.run
     r = run(cfg["run"], shell=True, capture_output=True, text=True, timeout=30)
     if r.returncode != 0:
         raise RuntimeError(f"voyage command exit {r.returncode}")

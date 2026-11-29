@@ -10,7 +10,6 @@ from free_underway_data.errors import ProductError
 from free_underway_data.sinks import influx as si
 from free_underway_data.sources.argo import ARGO_COLUMNS
 from free_underway_data.sources.bremen import SEA_ICE_COLUMNS
-from free_underway_data.voyage import resolve_voyage
 from free_underway_data.writer import append_rows, day_file
 
 LEGACY_CSV = {"source": "csv", "path": "{voyage_dir}/underwaymerger/uwy_data_1min_resolution.csv",
@@ -129,8 +128,7 @@ def test_a_new_voyage_without_a_position_file_yet_is_not_a_failure(tmp_path, mon
 
 
 def test_main_fails_loudly_when_openvdm_gives_no_voyage(tmp_path, monkeypatch, capsys):
-    get = lambda url, timeout: JsonResp('<html>maintenance</html>')
-    monkeypatch.setattr(cli, 'resolve_voyage', lambda cfg, now: resolve_voyage(cfg, now, get=get))
+    monkeypatch.setattr(requests, 'get', lambda url, timeout: JsonResp('<html>maintenance</html>'))
     cfg = write_config(tmp_path, voyage={'source': 'openvdm', 'url': 'http://openvdm.example/getCruiseID'},
                        products={'waves': {}}, state_file=str(tmp_path / 's.json'))
     rc = cli.main(['run', '--config', cfg, '--products', 'waves'])
@@ -212,8 +210,9 @@ def test_backfill_sends_the_existing_csv_rows(tmp_path, monkeypatch, capsys):
 def test_backfill_without_a_token_fails_but_a_dry_run_does_not(tmp_path, monkeypatch, capsys):
     make_voyage(tmp_path, '202627VSATs')
     monkeypatch.setattr(si, 'from_config', lambda c: None)
-    args = ['backfill', '--config', write_config(tmp_path), '--voyage', '202627VSATs']
-    assert cli.main(args) == 1 and 'token variable is not set' in capsys.readouterr().out
+    on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O'}
+    args = ['backfill', '--config', write_config(tmp_path, output={'root': str(tmp_path), 'influx': on}), '--voyage', '202627VSATs']
+    assert cli.main(args) == 1 and 'INFLUX_TOKEN' in capsys.readouterr().out
     assert cli.main(args + ['--dry-run']) == 0
 
 
@@ -257,3 +256,21 @@ def test_products_option_limits_the_run(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(runner, "run", lambda now, voyage, root, products, state, **k: ran.append(products) or {p: "ok: 1 row(s)" for p in products})
     cli.main(["run", "--config", cfg, "--products", "waves"])
     assert ran == [["waves"]]
+
+
+def test_a_missing_config_file_is_exit_2_with_a_message(tmp_path, capsys):
+    assert cli.main(["run", "--config", str(tmp_path / "nope.yaml")]) == 2
+    out = capsys.readouterr().out
+    assert "configuration error" in out and "nope.yaml" in out and "Traceback" not in out
+
+
+def test_the_backfill_message_names_what_is_wrong(tmp_path, monkeypatch, capsys):
+    make_voyage(tmp_path, '202627VSATs')
+    monkeypatch.delenv('MY_TOKEN', raising=False)
+    off = write_config(tmp_path)
+    assert cli.main(['backfill', '--config', off, '--voyage', '202627VSATs']) == 1
+    assert 'output.influx.enabled' in capsys.readouterr().out
+    on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
+    cfg = write_config(tmp_path, output={'root': str(tmp_path), 'influx': on})
+    assert cli.main(['backfill', '--config', cfg, '--voyage', '202627VSATs']) == 1
+    assert 'MY_TOKEN is not set' in capsys.readouterr().out

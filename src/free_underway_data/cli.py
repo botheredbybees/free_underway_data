@@ -105,7 +105,10 @@ def main(argv=None):
     if a.command == "backfill":
         try:
             if influx is None and not a.dry_run:
-                raise RuntimeError("InfluxDB output is not enabled, or its token variable is not set")
+                icfg = cfg.output["influx"]
+                if not icfg.get("enabled"):
+                    raise RuntimeError("InfluxDB output is not enabled (output.influx.enabled)")
+                raise RuntimeError(f"the InfluxDB token variable {icfg.get('token_env', 'INFLUX_TOKEN')} is not set")
             print(f"free-underway-data {voyage}: " + runner.influx_backfill(voyage, cfg.output["root"], influx, a.dry_run, folder))
             return 0
         except (RuntimeError, requests.RequestException, sinflux.InfluxError) as e:

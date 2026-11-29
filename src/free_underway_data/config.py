@@ -93,8 +93,16 @@ def _products(raw, errors):
 
 def load_config(source):
     if isinstance(source, (str, os.PathLike)):
-        with open(os.path.expanduser(source)) as f:
-            raw = yaml.safe_load(f) or {}
+        path = os.path.expanduser(source)
+        try:
+            with open(path) as f:
+                raw = yaml.safe_load(f) or {}
+        except OSError as e:
+            raise ConfigError(f"- cannot read the configuration file {path}: {e.strerror or e}") from None
+        except yaml.YAMLError as e:
+            mark = getattr(e, "problem_mark", None)
+            where = f" (line {mark.line + 1}, column {mark.column + 1})" if mark else ""
+            raise ConfigError(f"- {path} is not valid YAML{where}: {getattr(e, 'problem', None) or e}") from None
     else:
         raw = source
     if not isinstance(raw, dict):

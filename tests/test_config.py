@@ -127,3 +127,25 @@ def test_enabled_influx_output_needs_a_url_and_an_org():
     assert "output.influx.url" in str(e.value) and "output.influx.org" in str(e.value)
     load_config(minimal(output={"root": "/x", "influx": {"enabled": True, "url": "http://i:8086", "org": "O"}}))
     load_config(minimal(output={"root": "/x", "influx": {"enabled": False}}))
+
+
+def test_a_missing_config_file_is_a_config_error(tmp_path):
+    path = str(tmp_path / "nope.yaml")
+    with pytest.raises(ConfigError) as e:
+        load_config(path)
+    assert path in str(e.value)
+
+
+def test_a_yaml_syntax_error_is_a_config_error(tmp_path):
+    p = tmp_path / "broken.yaml"
+    p.write_text("voyage: [unclosed")
+    with pytest.raises(ConfigError) as e:
+        load_config(str(p))
+    assert "YAML" in str(e.value) and str(p) in str(e.value) and "line" in str(e.value)
+
+
+def test_an_empty_config_file_is_a_config_error_not_a_crash(tmp_path):
+    p = tmp_path / "empty.yaml"
+    p.write_text("")
+    with pytest.raises(ConfigError):
+        load_config(str(p))
