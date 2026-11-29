@@ -1,0 +1,91 @@
+import json
+import os
+import time
+
+from . import registry
+from .errors import NothingToDo, ProductError
+from .net import Net
+from .sinks import influx as sinflux
+from .sources.bremen import CACHE_DIR
+from .writer import append_rows, day_file, write_readme
+
+
+def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_DIR, net=None, position=None, influx=None, options=None,
+        folder_name='satellite_and_argo_data', influx_enabled=False):
+    """Run the products once. Returns {product: 'ok: ...' | 'error: ...'}; with an `influx` writer the rows are also sent to
+    InfluxDB (result key 'influx'; a failure there is reported and does not undo the CSV rows)."""
+    voyage_dir = os.path.join(out_root, voyage)
+    if not os.path.isdir(voyage_dir):
+        raise NothingToDo(f'{voyage_dir} does not exist; not creating it')
+    pos = position(voyage_dir, now)
+    if state.get('voyage') != voyage:          # a new voyage lists the floats in range afresh, in its own folder
+        for key in ('argo_seen', 'argo_bgc_seen', 'drifter_seen'):
+            state[key] = []
+        state['voyage'] = voyage
+    folder = os.path.join(voyage_dir, folder_name)
+    net = net or Net()
+    status = state.setdefault('status', {})
+    results = {}
+    influx_lines = []
+    for name in products:
+        stamp = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+        started = time.monotonic()
+        try:
+            rows = registry.PRODUCTS[name](now, pos, net, cache_dir=cache_dir, state=state, options=(options or {}).get(name, {}))
+        except ProductError as e:
+            results[name] = f'error: {e}'
+            status[name] = dict(status.get(name, {}), last_run=stamp, error=str(e)[:300],
+                                seconds=round(time.monotonic() - started, 1))
+            continue
+        except Exception as e:             # one product's bug must not stop the others
+            results[name] = f'error: {type(e).__name__}: {e}'
+            status[name] = dict(status.get(name, {}), last_run=stamp, error=f'{type(e).__name__}: {e}'[:300],
+                                seconds=round(time.monotonic() - started, 1))
+            continue
+        if influx is not None:
+            influx_lines.extend(line for sub, _columns, row in rows if (line := sinflux.line_for_row(sub, row, voyage)))
+        if not dry_run:
+            batches = {}
+            for sub, columns, row in rows:
+                batches.setdefault((day_file(folder, sub, now), tuple(columns)), []).append(row)
+            for (path, columns), batch in batches.items():
+                append_rows(path, list(columns), batch)
+            if rows:
+                write_readme(folder, products, influx_enabled)
+        note = state.get('notes', {}).pop(name, None)
+        results[name] = f'ok: {len(rows)} row(s)' + (f' [{note}]' if note else '')
+        status[name] = {'last_run': stamp, 'last_success': stamp, 'error': None,
+                        'seconds': round(time.monotonic() - started, 1)}
+        if dry_run:
+            shown = {}
+            for sub, columns, row in rows:
+                shown[sub] = shown.get(sub, 0) + 1
+                if shown[sub] <= 3:            # a full Argo profile is hundreds of rows
+                    print(sub, json.dumps({c: row.get(c, '') for c in columns}))
+            for sub, n in shown.items():
+                if n > 3:
+                    print(f'{sub}: ... {n - 3} more row(s)')
+    if influx is not None and influx_lines:
+        started = time.monotonic()
+        stamp = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+        if dry_run:
+            results['influx'] = f'{len(influx_lines)} point(s) would be written'
+        else:
+            try:
+                results['influx'] = f'ok: {influx.write(influx_lines)} point(s)'
+                status['influx'] = {'last_run': stamp, 'last_success': stamp, 'error': None,
+                                    'seconds': round(time.monotonic() - started, 1)}
+            except sinflux.InfluxError as e:
+                results['influx'] = f'error: {e}'
+                status['influx'] = dict(status.get('influx', {}), last_run=stamp, error=str(e)[:300],
+                                        seconds=round(time.monotonic() - started, 1))
+    return results
+
+
+def influx_backfill(voyage, out_root, influx, dry_run=False, folder_name='satellite_and_argo_data'):
+    """Send every sidecar CSV already in the voyage folder to InfluxDB (after a lost bucket, or for files older than the writer)."""
+    folder = os.path.join(out_root, voyage, folder_name)
+    lines = sinflux.backfill_lines(folder, voyage, registry.FILES)
+    if dry_run:
+        return f'{len(lines)} point(s) from {folder} would be written'
+    return f'{influx.write(lines)} point(s) from {folder} written'

@@ -1,0 +1,193 @@
+"""InfluxDB output of the satellite, model and Argo rows, so a dashboard can put them beside the ship's own instruments.
+
+Used by the runner: every row it writes to a CSV is also turned into one InfluxDB line here. The CSV files stay the record; the
+same function turns any existing CSV back into points (the `backfill` command), so a lost or changed bucket can be refilled from
+the files and a re-run is harmless (a point with the same measurement, tags and time is overwritten by identical values).
+
+Layout (the bucket and org come from the configuration; the bucket defaults to satellite_context):
+  * the position-sampled products (sea_ice, sst_mur, sst_ostia, chlorophyll_noaa20, chlorophyll_copernicus, currents_sea_level, waves)
+    are one measurement each, stamped with the time of the ship position they were sampled at, so they overlay the ship's sensors;
+    tags voyage and dataset; fields are the CSV's numbers, the product age and the ship position, plus the product's valid time as text;
+  * Argo is stamped with the time of the profile: argo_profiles and argo_bgc_profiles hold one point per profile (summary), argo_levels
+    and argo_bgc_levels one point per level (the time is the profile time plus the pressure in microseconds-of-a-dbar, 1 dbar = 1 us,
+    so levels of a profile do not overwrite each other); tags voyage, platform_number, data_mode (and platform_type, wmo_inst_type on
+    the profile points); cycle_number is a field, not a tag, to keep the number of series down;
+  * drifters (NOAA OSMC surface drifting buoys) are one point per observation, stamped with the observation time, tag platform_code.
+An empty CSV field is left out of the point (no value is not a zero). Field types are fixed per column so a re-run cannot clash.
+"""
+import csv
+import datetime as dt
+import math
+import os
+
+import requests
+
+from ._lineproto import escape_tag
+
+BATCH = 5000
+
+SHIP = ['ship_latitude', 'ship_longitude', 'product_age_days']
+# product -> measurement, time column, tags (CSV columns), constant tags, float fields, int fields, string fields
+SPEC = {
+    'sea_ice': dict(measurement='sea_ice', time='ship_time_utc', tags=[], const={'dataset': 'asi-AMSR2-s3125-v5.4'},
+                    floats=SHIP + ['sea_ice_concentration_pct', 'sea_ice_concentration_3x3_mean_pct', 'ice_edge_distance_km'],
+                    ints=[], strings=['product_valid_date']),
+    'sst_mur': dict(measurement='sst_mur', time='ship_time_utc', tags=[], const={'dataset': 'jplMURSST41'},
+                    floats=SHIP + ['sst_degC', 'sst_box_mean_degC', 'sea_ice_fraction'], ints=['box_cells'],
+                    strings=['product_valid_time_utc']),
+    'sst_ostia': dict(measurement='sst_ostia', time='ship_time_utc', tags=[],
+                      const={'dataset': 'METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2'}, floats=SHIP + ['sst_degC', 'sea_ice_fraction'],
+                      ints=[], strings=['product_valid_time_utc']),
+    'chlorophyll_noaa20': dict(measurement='chlorophyll_noaa20', time='ship_time_utc', tags=[],
+                               const={'dataset': 'nesdisVHNnoaa20chlaDaily'},
+                               floats=SHIP + ['chlor_a_mg_m3', 'chlor_a_box_mean_mg_m3', 'chlor_a_box_valid_fraction'],
+                               ints=['box_cells'], strings=['product_valid_time_utc']),
+    'chlorophyll_copernicus': dict(measurement='chlorophyll_copernicus', time='ship_time_utc', tags=[],
+                                   const={'dataset': 'cmems_obs-oc_glo_bgc-plankton_nrt_l3-multi-4km_P1D'},
+                                   floats=SHIP + ['chlor_a_mg_m3'], ints=[], strings=['product_valid_time_utc']),
+    'currents_sea_level': dict(measurement='currents_sea_level', time='ship_time_utc', tags=[],
+                               const={'dataset': 'cmems_obs-sl_glo_phy-ssh_nrt_allsat-l4-duacs-0.125deg_P1D'},
+                               floats=SHIP + ['adt_m', 'sla_m', 'ugos_m_s', 'vgos_m_s', 'geostrophic_speed_m_s',
+                                              'geostrophic_direction_to_deg'], ints=[], strings=['product_valid_time_utc']),
+    'waves': dict(measurement='waves', time='ship_time_utc', tags=[], const={'dataset': 'cmems_mod_glo_wav_anfc_0.083deg_PT3H-i'},
+                  floats=SHIP + ['sig_wave_height_m', 'mean_wave_direction_from_deg'], ints=[],
+                  strings=['product_valid_time_utc']),
+}
+ARGO_CORE_QC = ['pres_qc', 'temp_qc', 'psal_qc', 'pres_adjusted_qc', 'temp_adjusted_qc', 'psal_adjusted_qc']
+BGC_VALUES = ['doxy_umol_kg', 'nitrate_umol_kg', 'ph_total', 'chla_mg_m3', 'bbp700_per_m', 'downwelling_par_umol_quanta_m2_s']
+BGC_QC = ['doxy_qc', 'nitrate_qc', 'ph_qc', 'chla_qc', 'bbp700_qc', 'par_qc']
+PROFILE_GEOMETRY = ['profile_latitude', 'profile_longitude', 'distance_km']
+SPEC.update({
+    'argo': dict(measurement='argo_profiles', time='profile_time_utc',
+                 tags=['platform_number', 'platform_type', 'wmo_inst_type', 'data_mode'], const={'dataset': 'ArgoFloats'},
+                 floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'], ints=['cycle_number'],
+                 strings=['temp_qc', 'psal_qc', 'first_seen_utc']),
+    'argo_levels': dict(measurement='argo_levels', time='profile_time_utc', level_pressure='pres_dbar',
+                        tags=['platform_number', 'data_mode'], const={'dataset': 'ArgoFloats'},
+                        floats=['pres_dbar', 'temp_degC', 'psal_psu', 'pres_adjusted_dbar', 'temp_adjusted_degC',
+                                'psal_adjusted_psu'], ints=['cycle_number'], strings=ARGO_CORE_QC),
+    'argo_bgc': dict(measurement='argo_bgc_profiles', time='profile_time_utc',
+                     tags=['platform_number', 'platform_type', 'wmo_inst_type'], const={'dataset': 'ArgoFloats-synthetic-BGC'},
+                     floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],
+                     strings=['temp_qc', 'psal_qc', 'first_seen_utc'] + BGC_QC),
+    'argo_bgc_levels': dict(measurement='argo_bgc_levels', time='profile_time_utc', level_pressure='pres_dbar',
+                            tags=['platform_number'], const={'dataset': 'ArgoFloats-synthetic-BGC'},
+                            floats=['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],
+                            strings=['pres_qc', 'temp_qc', 'psal_qc'] + BGC_QC),
+    'drifters': dict(measurement='drifters', time='obs_time_utc', tags=['platform_code'], const={'dataset': 'OSMC_flattened'},
+                     floats=['latitude', 'longitude', 'distance_km', 'obs_age_hours', 'observation_depth_m', 'sst_degC',
+                             'slp_hPa', 'ship_latitude', 'ship_longitude'], ints=[], strings=['first_seen_utc', 'country']),
+})
+
+
+class InfluxError(Exception):
+    """The write to InfluxDB failed (reported by the job; the CSV files are already written)."""
+
+
+def time_ns(text):
+    """'2026-11-27T23:20:00Z' -> nanoseconds since the epoch, or None if it is not a time."""
+    try:
+        t = dt.datetime.strptime(text, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return int(t.timestamp()) * 1_000_000_000
+
+
+def _float(text):
+    try:
+        v = float(text)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def _string(text):
+    return '"' + str(text).replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def line_for_row(product, row, voyage):
+    """One InfluxDB line for a sidecar CSV row, or None when the row has no time or no value to store."""
+    spec = SPEC.get(product)
+    if spec is None:
+        return None
+    ns = time_ns(row.get(spec['time']))
+    if ns is None:
+        return None
+    if spec.get('level_pressure'):
+        pres = _float(row.get(spec['level_pressure']))
+        if pres is None:
+            return None
+        ns += int(round(pres * 1000))          # 1 dbar = 1 microsecond: distinct, ordered, and the same on every re-run
+    tags = {'voyage': voyage, **spec['const']}
+    for t in spec['tags']:
+        if row.get(t, '') != '':
+            tags[t] = row[t]
+    fields = []
+    for name in spec['floats']:
+        v = _float(row.get(name))
+        if v is not None:
+            fields.append(f'{name}={v!r}')
+    for name in spec['ints']:
+        v = _float(row.get(name))
+        if v is not None:
+            fields.append(f'{name}={int(v)}i')
+    for name in spec['strings']:
+        s = (row.get(name) or '').strip()
+        if s:
+            fields.append(f'{name}={_string(s)}')
+    if spec['time'] == 'ship_time_utc' and not any(f.split('=', 1)[0] in spec['floats'] and f.split('=', 1)[0] not in SHIP
+                                                  for f in fields):
+        return None                            # the product has no value at the ship (land, ice, cloud): no point, not a zero
+    tag_text = ','.join(f'{escape_tag(k)}={escape_tag(v)}' for k, v in tags.items())
+    return f"{spec['measurement']},{tag_text} {','.join(fields)} {ns}"
+
+
+def lines_for_rows(product, rows, voyage):
+    out = [line_for_row(product, r, voyage) for r in rows]
+    return [x for x in out if x]
+
+
+class Influx:
+    """Writes line protocol to InfluxDB 2. The token is never part of an error message."""
+
+    def __init__(self, url, org, bucket, token, post=requests.post, timeout=30):
+        self.url, self.org, self.bucket, self.token, self.post, self.timeout = url.rstrip('/'), org, bucket, token, post, timeout
+
+    def write(self, lines):
+        written = 0
+        for i in range(0, len(lines), BATCH):
+            chunk = lines[i:i + BATCH]
+            try:
+                r = self.post(f'{self.url}/api/v2/write', params={'org': self.org, 'bucket': self.bucket, 'precision': 'ns'},
+                              headers={'Authorization': f'Token {self.token}', 'Content-Type': 'text/plain; charset=utf-8'},
+                              data=('\n'.join(chunk) + '\n').encode('utf-8'), timeout=self.timeout)
+            except requests.RequestException as e:
+                raise InfluxError(f'{self.url}: {type(e).__name__}') from None
+            if r.status_code != 204:
+                raise InfluxError(f'{self.url} bucket {self.bucket}: HTTP {r.status_code}: {r.text.strip()[:200]}')
+            written += len(chunk)
+        return written
+
+
+def from_config(cfg, environ=os.environ, post=requests.post):
+    """An Influx writer from the `output.influx` config block, or None when it is off or the token variable is empty."""
+    if not cfg.get("enabled"):
+        return None
+    token = environ.get(cfg.get("token_env", "INFLUX_TOKEN"))
+    if not token:
+        return None
+    return Influx(cfg["url"], cfg["org"], cfg.get("bucket", "satellite_context"), token, post)
+
+
+def backfill_lines(folder, voyage, files):
+    """Lines for every sidecar CSV already in the voyage's satellite_and_argo_data folder. files: {product: (subdir, prefix)}."""
+    lines = []
+    for product, (subdir, prefix) in files.items():
+        d = os.path.join(folder, subdir)
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            if name.startswith(prefix + '_') and name.endswith('.csv') and name[len(prefix) + 1:-4].count('-') == 2:
+                with open(os.path.join(d, name), newline='') as f:
+                    lines.extend(lines_for_rows(product, csv.DictReader(f), voyage))
+    return lines
