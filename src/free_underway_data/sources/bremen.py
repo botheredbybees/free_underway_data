@@ -59,25 +59,41 @@ SEA_ICE_COLUMNS = COMMON + ['product_valid_date', 'product_age_days', 'sea_ice_c
                             'sea_ice_concentration_3x3_mean_pct', 'ice_edge_distance_km', 'source']
 
 
+TIFF_SIGNATURES = (b'II*\x00', b'MM\x00*')      # little and big endian TIFF: what a real map starts with, and a web page does not
+
+
+def _is_tiff(head):
+    return head[:4] in TIFF_SIGNATURES
+
+
 def find_bremen_file(now, net, cache_dir, hemisphere='antarctic'):
-    """Newest Bremen daily tif that exists (cached or downloadable): (path, valid date)."""
+    """Newest Bremen daily tif that exists (cached or downloadable): (path, valid date). Only a file that starts like a TIFF is
+    kept: a proxy or captive portal answers 200 with a web page, and that must not be cached under the map's name."""
     os.makedirs(cache_dir, exist_ok=True)
+    not_tiff = 0
     for back in range(1, BREMEN_MAX_LAG_DAYS + 1):
         day = (now - dt.timedelta(days=back)).date()
         url = HEMISPHERES[hemisphere]['url'].format(y=day.year, mon=day.strftime('%b').lower(), ymd=day.strftime('%Y%m%d'))
         path = os.path.join(cache_dir, os.path.basename(url))
         if os.path.exists(path):
-            return path, day
+            with open(path, 'rb') as f:
+                if _is_tiff(f.read(4)):
+                    return path, day
+            os.remove(path)                    # a page cached by an earlier version: fetch it again
         try:
             r = net.get(url)
         except ProductError:
+            continue
+        if not _is_tiff(r.content):
+            not_tiff += 1
             continue
         tmp = path + '.part'
         with open(tmp, 'wb') as f:
             f.write(r.content)
         os.replace(tmp, path)
         return path, day
-    raise ProductError(f'no Bremen AMSR2 file in the last {BREMEN_MAX_LAG_DAYS} days')
+    extra = f' ({not_tiff} answer(s) were not a TIFF map: a proxy or login page?)' if not_tiff else ''
+    raise ProductError(f'no Bremen AMSR2 file in the last {BREMEN_MAX_LAG_DAYS} days{extra}')
 
 
 OWN_FILES = ('asi-AMSR2-*.tif', 'asi-AMSR2-*.tif.part')       # what find_bremen_file writes; nothing else in cache_dir is ours

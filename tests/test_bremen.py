@@ -1,5 +1,6 @@
 import datetime as dt
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -169,7 +170,7 @@ def test_find_file_steps_back_a_day_when_the_arctic_file_is_missing(tmp_path):
             self.urls.append(url)
             if len(self.urls) == 1:
                 raise bremen.ProductError("404")
-            return TifNet(b"x").get(url)
+            return TifNet().get(url)
 
     net = Net()
     path, day = bremen.find_bremen_file(NOW, net, str(tmp_path), hemisphere="arctic")
@@ -271,3 +272,42 @@ def test_with_both_the_equator_itself_selects_the_arctic_grid(tmp_path, monkeypa
         with pytest.raises(bremen.ProductError):
             bremen.fetch_sea_ice(NOW, (NOW, lat, 10.0), None, cache_dir=str(tmp_path), options={"hemisphere": "both"})
     assert chosen == ["antarctic", "arctic", "arctic"]
+
+
+# --- a download that is not a TIFF is never cached (final review M6) ----------------------------------------------------------
+
+HTML = b"<!doctype html><html><body>Please log in to the ship's network</body></html>"
+
+
+@pytest.mark.parametrize("signature", [b"II*\x00", b"MM\x00*"])
+def test_both_tiff_byte_orders_are_cached(tmp_path, signature):
+    path, _ = bremen.find_bremen_file(NOW, TifNet(signature + b"rest"), str(tmp_path))
+    assert open(path, "rb").read(4) == signature
+
+
+def test_an_html_answer_is_not_cached_and_leaves_no_part_file(tmp_path):
+    net = TifNet(HTML)
+    with pytest.raises(bremen.ProductError, match="not a TIFF"):
+        bremen.find_bremen_file(NOW, net, str(tmp_path))
+    assert os.listdir(tmp_path) == []                              # no .tif, no .part
+    assert len(net.urls) == bremen.BREMEN_MAX_LAG_DAYS             # every day was tried, none cached
+
+
+def test_an_html_answer_for_one_day_is_skipped_like_a_missing_day(tmp_path):
+    class Net:
+        urls = []
+
+        def get(self, url):
+            self.urls.append(url)
+            return TifNet(HTML if len(self.urls) == 1 else b"II*\x00rest").get(url)
+
+    path, day = bremen.find_bremen_file(NOW, Net(), str(tmp_path))
+    assert day == dt.date(2026, 11, 25) and open(path, "rb").read(4) == b"II*\x00"
+    assert sorted(os.listdir(tmp_path)) == [os.path.basename(path)]
+
+
+def test_a_bad_file_cached_by_an_earlier_version_is_replaced(tmp_path):
+    bad = tmp_path / "asi-AMSR2-s3125-20261126-v5.4.tif"
+    bad.write_bytes(HTML)
+    path, day = bremen.find_bremen_file(NOW, TifNet(b"II*\x00rest"), str(tmp_path))
+    assert day == dt.date(2026, 11, 26) and open(path, "rb").read(4) == b"II*\x00"

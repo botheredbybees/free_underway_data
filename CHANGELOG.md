@@ -83,6 +83,10 @@ The first release.
 - A value that comes from a remote server (an Argo platform number, a drifter code) was put into the next query as it was, so a
   value holding `&` could have added a constraint. These values are now percent-encoded; the queries for ordinary values are
   unchanged.
+- A sea ice download that answered 200 with a web page (a ship proxy or login page) was cached under the map's name and reused for
+  that day, so every run then failed in the TIFF reader. A download is now kept only if it starts with a TIFF signature; a web page
+  is treated like a missing day (the run tries the day before) and is never written, and a page cached by an earlier version is
+  fetched again.
 
 ### Known limitations
 
