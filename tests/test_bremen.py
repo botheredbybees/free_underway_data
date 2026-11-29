@@ -257,3 +257,17 @@ def test_the_cache_cleaner_deletes_only_old_sea_ice_downloads_and_leaves_other_f
     bremen.prune_cache(str(tmp_path), now)
     left = {p.name for p in tmp_path.iterdir()}
     assert left == {n for n, ours in names.items() if not ours} | {'asi-AMSR2-s3125-20261128-v5.4.tif', 'subdir'}
+
+
+def test_with_both_the_equator_itself_selects_the_arctic_grid(tmp_path, monkeypatch):
+    chosen = []
+
+    def fake(now, net, cache, hemisphere="antarctic"):
+        chosen.append(hemisphere)
+        raise bremen.ProductError("stop")
+
+    monkeypatch.setattr(bremen, "find_bremen_file", fake)
+    for lat in (-0.001, 0.0, 0.001):
+        with pytest.raises(bremen.ProductError):
+            bremen.fetch_sea_ice(NOW, (NOW, lat, 10.0), None, cache_dir=str(tmp_path), options={"hemisphere": "both"})
+    assert chosen == ["antarctic", "arctic", "arctic"]

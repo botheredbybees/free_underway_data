@@ -114,3 +114,12 @@ def test_cmems_open_needs_the_account_and_the_package(monkeypatch):
     monkeypatch.delenv('COPERNICUSMARINE_SERVICE_PASSWORD', raising=False)
     with pytest.raises(ProductError):                # either not installed (3.8 here) or not set: both a ProductError
         cmems_open('ds', ['v'], -43.0, 147.0, NOW)
+
+
+@pytest.mark.parametrize('u,v,degrees', [(0.0, 1.0, '0'), (1.0, 0.0, '90'), (0.0, -1.0, '180'), (-1.0, 0.0, '270')])
+def test_the_current_direction_is_the_compass_direction_the_water_flows_toward(u, v, degrees):
+    """u is the eastward and v the northward component: v up is north (0), u east is 90, v down is south (180), u west is 270.
+    A test with u equal to v cannot tell atan2(u, v) from atan2(v, u); these four can."""
+    ds = fake_dataset({'adt': [0, 0, 0], 'sla': [0, 0, 0], 'ugos': [0, 0, u], 'vgos': [0, 0, v]})
+    [(_, _, row)] = fetch_currents_sea_level(NOW, POS, None, open_fn=lambda *a, **k: ds)
+    assert row['geostrophic_direction_to_deg'] == degrees and row['geostrophic_speed_m_s'] == '1'

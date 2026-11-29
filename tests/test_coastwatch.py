@@ -65,3 +65,21 @@ def test_fetch_chlorophyll_noaa_keeps_cloud_gaps_empty():
     assert sub == 'chlorophyll_noaa20'
     assert row['chlor_a_mg_m3'] == '' and row['chlor_a_box_mean_mg_m3'] == '0.5' and row['chlor_a_box_valid_fraction'] == '0.5'
     assert row['product_age_days'] == '11.32'
+
+
+def test_the_sst_query_box_is_exactly_plus_and_minus_0_05_degrees_round_the_ship():
+    from urllib.parse import unquote
+    net = FakeNet([('jplMURSST41', SST_CSV)])
+    fetch_sst(NOW, POS, net)                                  # ship at -43.26912, 147.56167
+    q = unquote(net.urls[0])
+    sel = '[(last)][(-43.319):(-43.219)][(147.512):(147.612)]'
+    assert q.endswith(f'?analysed_sst{sel},sea_ice_fraction{sel}'), q
+
+
+def test_the_chlorophyll_query_box_is_exactly_plus_and_minus_0_1_degrees_round_the_ship():
+    from urllib.parse import unquote
+    csv_text = ('time,altitude,latitude,longitude,chlor_a\nUTC,m,degrees_north,degrees_east,mg m-3\n'
+                '2026-11-16T12:00:00Z,0.0,-43.27,147.56,0.4\n')
+    net = FakeNet([('nesdisVHNnoaa20chlaDaily', csv_text)])
+    fetch_ocean_colour(NOW, POS, net)
+    assert unquote(net.urls[0]).endswith('?chlor_a[(last)][(0.0)][(-43.369):(-43.169)][(147.462):(147.662)]'), net.urls[0]

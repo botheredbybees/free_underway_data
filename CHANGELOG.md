@@ -63,6 +63,10 @@ The first release.
   cosine of the latitude, explodes or is capped there. When the search circle reaches 89.5 degrees of latitude the whole longitude
   range (-180 to 180) is asked for, and the great-circle distance filter keeps what is inside the radius. Queries at lower latitudes
   are unchanged.
+- Tests that need no private legacy script now pin three behaviours that only the legacy comparison guarded: the current direction
+  (the direction the water flows toward: north 0, east 90, south 180, west 270), the exact CoastWatch search boxes (SST plus or
+  minus 0.05 degrees, chlorophyll plus or minus 0.1), and the sea ice hemisphere at the equator (with `hemisphere: both`, exactly
+  latitude 0 selects the Arctic grid; this is now documented).
 
 ### Known limitations
 
