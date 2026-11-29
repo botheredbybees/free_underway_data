@@ -6,6 +6,21 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
+## 0.1.1 - 2026-11-29
+
+Two fixes from the first runs on GitHub's test machines and on a ship computer. Nothing to change in your configuration.
+
+### Fixed
+
+- **NetCDF files could not be written on Python 3.10** with NetCDF4 1.7.4 and numpy 2.2: the text variables (the voyage name and
+  the source of each row) failed with `AttributeError: 'numpy.bytes_' object has no attribute 'encode'`, so every run that built a
+  NetCDF file reported an error. The text is now converted to characters without the helper that fails. The CSV files were never
+  affected. Python 3.11 to 3.13 were not affected.
+- **Two runs could overlap on a CIFS (Windows file share) mount.** On such a mount the second run is told "Permission denied",
+  not "would block", when the first run holds the lock; the tool took that for a filesystem that cannot lock and went ahead. It now
+  stops with `another run is already using <state file>; nothing done`, as it does on a local disk. Found by running on a real
+  CIFS mount; the earlier test used a stand-in. Only matters if `state_file` is on a network share and two runs can start together.
+
 ## 0.1.0 - 2026-11-29
 
 The first release.

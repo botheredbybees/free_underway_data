@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "free_underway_data"
-version = "0.1.0"
+version = "0.1.1"
 description = "Satellite, model, Argo and drifter context at a ship's position, as CSV and NetCDF sidecars for underway pipelines"
 readme = "README.md"
 license = "MIT"

@@ -1,4 +1,5 @@
 import contextlib
+import errno
 import fcntl
 import json
 import os
@@ -44,7 +45,11 @@ def state_lock(path):
         except BlockingIOError:           # another run holds the lock
             yield False
             return
-        except OSError as e:              # this filesystem cannot lock (a network mount without a lock daemon): go ahead without
+        except OSError as e:
+            if e.errno == errno.EACCES:   # a CIFS (Windows file share) mount answers "Permission denied" when another run holds the lock;
+                yield False               # the lock file itself was opened for writing just above, so this cannot be a permissions problem
+                return
+            # this filesystem cannot lock (a network mount without a lock daemon): go ahead without
             print(f"warning: could not lock {lock_path} ({e.strerror or e}); runs that overlap could repeat Argo rows")
         yield True
     finally:

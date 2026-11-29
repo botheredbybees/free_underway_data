@@ -141,6 +141,21 @@ def test_a_filesystem_that_cannot_lock_runs_without_a_lock_and_says_so(tmp_path,
     assert len(calls) == 1 and len(csv_files(tmp_path)) == 1 and state_file.exists()      # the run went ahead and saved
 
 
+def test_a_cifs_mount_that_answers_permission_denied_for_a_held_lock_counts_as_held(tmp_path, monkeypatch, capsys):
+    """Seen on a ship computer (a CIFS file share, vers=3.1.1): a second flock(LOCK_NB) on a lock another process holds fails with
+    EACCES, not EAGAIN. It must stop the run like any held lock, not be taken for a filesystem that cannot lock."""
+    state_file = tmp_path / 'state.json'
+    cfg, calls = setup_run(tmp_path, monkeypatch, state_file)
+
+    def held_on_cifs(fd, how):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+    monkeypatch.setattr(fcntl, 'flock', held_on_cifs)
+    assert cli.main(RUN + ['--config', cfg]) == 0
+    out = capsys.readouterr().out
+    assert f"another run is already using {state_file}; nothing done" in out
+    assert "could not lock" not in out and calls == [] and not state_file.exists()
+
+
 def test_a_dry_run_does_not_take_the_lock(tmp_path, monkeypatch, capsys):
     state_file = tmp_path / 'state.json'
     cfg, calls = setup_run(tmp_path, monkeypatch, state_file)
