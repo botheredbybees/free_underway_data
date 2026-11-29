@@ -60,10 +60,12 @@ def search_box(lat, lon, radius_km):
     Below 70 degrees the longitude half-width is radius / (111.2 cos latitude). From 70 degrees it is the exact half-width of a
     circle on a sphere, asin(sin(radius / R) / cos(latitude)), which the simple formula underestimates (it misses records inside the
     radius at 80 and 85 degrees). When the circle reaches 89.5 degrees, or cos(latitude) is tiny, it holds or nearly holds the pole
-    and every longitude is searched; the great-circle distance filter that follows keeps only what is inside the radius."""
+    and every longitude is searched (the latitude range still gets the exact half-width and the pad); the great-circle distance
+    filter that follows keeps only what is inside the radius."""
     dlat = radius_km / 111.2
     cos_lat = math.cos(math.radians(lat))
     if abs(lat) + dlat >= POLAR_BOX_DEG or cos_lat < 1e-3:
+        dlat = max(dlat, math.degrees(radius_km / EARTH_RADIUS_KM)) + BOX_PAD_DEG
         return max(lat - dlat, -90.0), min(lat + dlat, 90.0), [(-180.0, 180.0)]
     if abs(lat) >= EXACT_BOX_FROM_DEG:
         angle = radius_km / EARTH_RADIUS_KM

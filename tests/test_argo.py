@@ -359,6 +359,17 @@ def test_the_search_box_holds_every_point_of_the_circle_at_high_latitude(lat, ra
     assert missed == []
 
 
+@pytest.mark.parametrize('lat,radius', [(-88.0, 500.0), (86.8, 500.0), (-88.0, 300.0), (87.0, 400.0)])
+def test_the_polar_whole_longitude_box_holds_every_point_of_the_circle_as_the_query_writes_it(lat, radius):
+    # second review M-6: this branch had no pad and a slightly short latitude half-width, so records at the equatorward edge of the
+    # circle were rounded out of the box when the query wrote its three decimals
+    lat_lo, lat_hi, ranges = argo.search_box(lat, 40.0, radius)
+    assert ranges == [(-180.0, 180.0)]
+    lo, hi = float(f'{lat_lo:.3f}'), float(f'{lat_hi:.3f}')
+    ring = [destination(lat, 40.0, b / 10, radius * 0.999999)[0] for b in range(3600)]
+    assert [x for x in ring if not lo <= x <= hi] == []
+
+
 def test_a_record_exactly_at_the_radius_east_of_the_ship_is_in_the_box():
     lat, radius = -80.0, 500.0
     # the bearing at which the circle reaches its largest longitude difference: cos(bearing) = sin(lat1)/... found by search

@@ -115,6 +115,9 @@ The first release.
   with a quoted comma in a field (`no valid position`). Header and rows are now read as CSV (a quoted comma is one cell), a header
   with trailing empty names accepts rows with or without them, a file that ends with a lone `\r` counts as terminated, and a UTF-8
   byte order mark no longer hides the first column name (`_time`).
+- The Argo and drifter search box that asks for every longitude near a pole had no pad and a slightly short latitude half-width,
+  so a record at the equatorward edge of the circle could be rounded out of the query (33 of 3600 points of a 500 km circle at
+  88 S). It now has the same latitude half-width and pad as the exact box. Queries below 70 degrees are unchanged.
 
 ### Known limitations
 
