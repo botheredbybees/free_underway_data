@@ -1,6 +1,7 @@
 import datetime as dt
 from pathlib import Path
 
+from free_underway_data import registry
 from free_underway_data.registry import DOCS, readme_text
 from free_underway_data.writer import append_row, day_file, write_readme
 
@@ -50,3 +51,8 @@ def test_readme_is_written_once(tmp_path):
 def test_every_product_has_a_readme_paragraph():
     from free_underway_data.config import PRODUCT_NAMES
     assert set(PRODUCT_NAMES) == set(DOCS)
+
+
+def test_every_product_has_a_file_layout():
+    assert set(registry.PRODUCTS) <= set(registry.FILES)
+    assert {'argo_levels', 'argo_bgc_levels'} <= set(registry.FILES)

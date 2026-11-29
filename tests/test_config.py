@@ -85,9 +85,8 @@ def test_a_yaml_file_is_read(tmp_path):
     assert list(load_config(str(p)).products) == ["argo"]
 
 
-@pytest.mark.skip(reason="registry arrives in Task 5")
 def test_the_registry_names_match_the_config_names():
-    from free_underway_data import registry  # added in Task 5; this test is enabled there
+    from free_underway_data import registry
     assert tuple(registry.PRODUCTS) == PRODUCT_NAMES
 
 

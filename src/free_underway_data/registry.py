@@ -1,3 +1,4 @@
+from .sources import argo, bremen, coastwatch, copernicus, osmc
 from .config import PRODUCT_NAMES
 
 # Where each product's CSVs go: one folder per data source, a folder per product inside it, and the file-name prefix.
@@ -104,3 +105,18 @@ def readme_text(product_names, influx_enabled):
     if influx_enabled:
         text += README_INFLUX + "\n"
     return text + README_TAIL
+
+
+PRODUCTS = {
+    "sea_ice": bremen.fetch_sea_ice,
+    "sst_mur": coastwatch.fetch_sst,
+    "chlorophyll_noaa20": coastwatch.fetch_ocean_colour,
+    "argo": argo.fetch_argo,
+    "argo_bgc": argo.fetch_argo_bgc,
+    "drifters": osmc.fetch_drifters,
+    "currents_sea_level": copernicus.fetch_currents_sea_level,
+    "waves": copernicus.fetch_waves,
+    "chlorophyll_copernicus": copernicus.fetch_chlorophyll_copernicus,
+    "sst_ostia": copernicus.fetch_sst_ostia,
+}
+NEEDS_ACCOUNT = frozenset({"currents_sea_level", "waves", "chlorophyll_copernicus", "sst_ostia"})
