@@ -78,30 +78,41 @@ def data_rows(blob):
     return max(len(blob.decode().splitlines()) - 1, 0)
 
 
-def run_legacy(legacy, out_root, cache, mp):
+def run_legacy(legacy, out_root, cache, mp, repeat=1):
+    """Run the legacy job `repeat` times in a row on one tree and one state; "runs" holds the CSVs and Influx lines of each pass."""
     fx.patch_both(mp, legacy, package_argo, package_copernicus, NOW)
     fx.write_bremen(cache, NOW, POSITIONS)
-    net, influx, state = fx.RecordedNet(legacy.ProductError), StubWriter(), {}
-    for lat, lon in POSITIONS:
-        fx.write_position_csv(out_root / fx.VOYAGE, NOW, lat, lon)
-        legacy.run(NOW, fx.VOYAGE, str(out_root), fx.PRODUCT_ORDER, state, cache_dir=str(cache), net=net, influx=influx)
+    net, state = fx.RecordedNet(legacy.ProductError), {}
     folder = out_root / fx.VOYAGE / FOLDER
+    runs = []
+    for _ in range(repeat):
+        influx = StubWriter()
+        for lat, lon in POSITIONS:
+            fx.write_position_csv(out_root / fx.VOYAGE, NOW, lat, lon)
+            legacy.run(NOW, fx.VOYAGE, str(out_root), fx.PRODUCT_ORDER, state, cache_dir=str(cache), net=net, influx=influx)
+        runs.append({"tree": csv_tree(folder), "influx": influx.lines})
     return {"folder": folder, "tree": csv_tree(folder), "files": all_files(folder), "influx": influx.lines, "state": state,
-            "backfill": legacy.sinflux.backfill_lines(str(folder), fx.VOYAGE, legacy.FILES), "requested": net.requested}
+            "backfill": legacy.sinflux.backfill_lines(str(folder), fx.VOYAGE, legacy.FILES), "requested": net.requested,
+            "runs": runs}
 
 
-def run_package(out_root, cache, mp, legacy):
+def run_package(out_root, cache, mp, legacy, repeat=1):
     fx.patch_both(mp, legacy, package_argo, package_copernicus, NOW)
     fx.write_bremen(cache, NOW, POSITIONS)
-    net, influx, state = fx.RecordedNet(PackageProductError), StubWriter(), {}
+    net, state = fx.RecordedNet(PackageProductError), {}
     position = make_position_reader(fx.POSITION_CONFIG)
-    for lat, lon in POSITIONS:
-        fx.write_position_csv(out_root / fx.VOYAGE, NOW, lat, lon)
-        runner.run(NOW, fx.VOYAGE, str(out_root), fx.PRODUCT_ORDER, state, cache_dir=str(cache), net=net, position=position,
-                   influx=influx)
     folder = out_root / fx.VOYAGE / FOLDER
+    runs = []
+    for _ in range(repeat):
+        influx = StubWriter()
+        for lat, lon in POSITIONS:
+            fx.write_position_csv(out_root / fx.VOYAGE, NOW, lat, lon)
+            runner.run(NOW, fx.VOYAGE, str(out_root), fx.PRODUCT_ORDER, state, cache_dir=str(cache), net=net, position=position,
+                       influx=influx)
+        runs.append({"tree": csv_tree(folder), "influx": influx.lines})
     return {"folder": folder, "tree": csv_tree(folder), "files": all_files(folder), "influx": influx.lines, "state": state,
-            "backfill": package_influx.backfill_lines(str(folder), fx.VOYAGE, registry.FILES), "requested": net.requested}
+            "backfill": package_influx.backfill_lines(str(folder), fx.VOYAGE, registry.FILES), "requested": net.requested,
+            "runs": runs}
 
 
 @pytest.fixture(scope="module")
@@ -215,6 +226,34 @@ def test_the_influx_and_state_comparisons_can_fail(both, legacy, tmp_path, monke
     a = {"status": {"x": {"seconds": 1.2, "error": None}}, "n": [1]}
     assert strip_seconds(a) == {"status": {"x": {"error": None}}, "n": [1]}
     assert strip_seconds({"status": {"x": {"seconds": 9, "error": "boom"}}}) != strip_seconds({"status": {"x": {"seconds": 9, "error": None}}})
+
+
+def rows_by_file(tree):
+    return {path: data_rows(blob) for path, blob in tree.items()}
+
+
+def test_a_second_run_behaves_the_same_as_legacy(legacy, tmp_path):
+    """Both implementations twice in a row on one tree and one state: the stateless products append a second row, Argo and the
+    drifters (listed once) must not gain any, and the CSVs, both runs' Influx lines and the final state still agree."""
+    with pytest.MonkeyPatch.context() as mp:
+        leg = run_legacy(legacy, tmp_path / "legacy_out", tmp_path / "legacy_cache", mp, repeat=2)
+    with pytest.MonkeyPatch.context() as mp:
+        pkg = run_package(tmp_path / "package_out", tmp_path / "package_cache", mp, legacy, repeat=2)
+    first, second = rows_by_file(leg["runs"][0]["tree"]), rows_by_file(leg["runs"][1]["tree"])
+    for prefix in ("argo/argo_profiles_nearby_", "argo/argo_profile_levels_nearby_", "argo/argo_bgc_profiles_nearby_",
+                   "argo/argo_bgc_profile_levels_nearby_", "noaa_osmc/drifters/drifters_nearby_"):
+        [path] = [p for p in first if p.startswith(prefix)] or pytest.fail(f"legacy wrote no {prefix}*.csv in run 1")
+        assert first[path] >= 1, f"legacy run 1 wrote no data row to {path}"
+        assert second[path] == first[path], f"{path} gained rows in the second legacy run: listed-once path not exercised"
+    [sea_ice] = [p for p in first if p.startswith("bremen_amsr2/sea_ice/")]
+    assert second[sea_ice] > first[sea_ice], "the second legacy run added no sea_ice row: append path not exercised"
+    # the package against the legacy script, run 1 and run 2 separately, then the end state
+    for n in (0, 1):
+        assert diff_trees(leg["runs"][n]["tree"], pkg["runs"][n]["tree"]) == [], f"run {n + 1}"
+        assert leg["runs"][n]["influx"] and leg["runs"][n]["influx"] == pkg["runs"][n]["influx"], f"influx lines of run {n + 1}"
+    assert rows_by_file(pkg["runs"][1]["tree"]) == second
+    assert leg["tree"] == pkg["tree"]
+    assert strip_seconds(leg["state"]) == strip_seconds(pkg["state"])
 
 
 def test_an_unrecorded_url_is_an_error_not_an_empty_answer(legacy):

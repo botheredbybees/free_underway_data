@@ -28,6 +28,13 @@ Re-recording (needs the internet; the answers and so the expected files change, 
 
 Recorded on 2026-11-29: one position (-45.0, 150.0), now 2026-11-29T05:36:33Z. All five servers answered; no gaps.
 
+What the recorded data cannot reach
+  The recorded Argo and drifter data contain no tag value that needs InfluxDB tag escaping (a comma, a space, an equals sign or a
+  backslash), and every recorded drifter position is consistent with its own track. So this golden suite cannot catch a change to
+  tag escaping or to the drifter speed gate. Those are covered by the unit tests (the escape tests in tests/test_influx.py and
+  tests/test_osmc.py::test_position_is_consistent_rules). The Bremen grid is synthetic, so the sea ice numbers show that the
+  package computes what the legacy code computes on that grid, not that either is right for a real Bremen file.
+
 The comparison can fail (test_the_comparison_can_fail and test_the_influx_and_state_comparisons_can_fail): a changed character
 in a copy of an output file, a package run with a different number formatter, and a package run with altered InfluxDB lines are
 each reported as a difference. If the golden test fails, the package differs from the legacy script: fix the package, never this test.
