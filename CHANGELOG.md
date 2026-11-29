@@ -124,8 +124,8 @@ The first release.
 - The Bremen map check refused BigTIFF files (`II+\x00`, `MM\x00+`) as "not a TIFF map"; the classic and the BigTIFF signatures,
   in both byte orders, are now accepted (a web page still is not).
 - The `chlor_a` unit check was an exact text match, so a respelling of the same unit stopped the product. The unit text is now
-  compared in lower case without spaces, `^`, `.` and `*`, and `mg m^-3`, `mg m-3`, `mg/m3` and `mgm3` are accepted; a different
-  unit (`ug/L`, `K`) is still refused.
+  compared in lower case without spaces, dots and stars, and `mg m^-3`, `mg m-3`, `mg/m3` and `mg/m^3` are accepted; a different
+  unit (`ug/L`, `K`) is still refused, and so is a positive exponent (`mg m^3`, `mgm3`), which is a different unit.
 - Smaller corrections: `docs/products.md` no longer says the
   old VIIRS dataset was served "until 29 November 2026" (that is the day the redirect was seen); the troubleshooting page lists a
   killed run as a cause of repeated Argo rows, and the unit refusals of `sst_mur` and `chlorophyll_noaa20`; the pasted `check`
