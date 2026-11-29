@@ -1,0 +1,3 @@
+platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type
+,,UTC,degrees_north,degrees_east,,
+2903453,130,2026-11-20T08:38:03Z,-43.5638,151.4962,APEX,846

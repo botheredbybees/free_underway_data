@@ -1,0 +1,32 @@
+{
+ "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.csv?analysed_sst%5B(last)%5D%5B(-45.050):(-44.950)%5D%5B(149.950):(150.050)%5D,sea_ice_fraction%5B(last)%5D%5B(-45.050):(-44.950)%5D%5B(149.950):(150.050)%5D": {
+  "file": "ed0a2b0f2d556e5b881f39aeb69973b001f8e3f9.txt"
+ },
+ "https://coastwatch.pfeg.noaa.gov/erddap/griddap/nesdisVHNnoaa20chlaDaily.csv?chlor_a%5B(last)%5D%5B(0.0)%5D%5B(-45.100):(-44.900)%5D%5B(149.900):(150.100)%5D": {
+  "file": "f6fda1ae67f133763903ce22d00e93ceb3fffeac.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats-synthetic-BGC.csv?platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type&time%3E=2026-11-19T05:36:33Z&latitude%3E=-47.698&latitude%3C=-42.302&longitude%3E=146.185&longitude%3C=153.815&distinct()": {
+  "file": "e39627c2d9d22064ab7b78917d024db0fa788064.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats-synthetic-BGC.csv?pres,pres_qc,temp,temp_qc,psal,psal_qc,doxy,doxy_qc,nitrate,nitrate_qc,ph_in_situ_total,ph_in_situ_total_qc,chla,chla_qc,bbp700,bbp700_qc,downwelling_par,downwelling_par_qc&platform_number=%222903453%22&cycle_number=130&orderBy(%22pres%22)": {
+  "file": "1d44382ef9e7cfe54d695b3102f6e12c658a5b6f.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type,data_mode&time%3E=2026-11-19T05:36:33Z&latitude%3E=-47.698&latitude%3C=-42.302&longitude%3E=146.185&longitude%3C=153.815&distinct()": {
+  "file": "7d4c01e20f4bacd0b1b260127b9fa1891fe6bb4b.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?pres,pres_qc,temp,temp_qc,psal,psal_qc,pres_adjusted,pres_adjusted_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc,data_mode&platform_number=%225905558%22&cycle_number=104&orderBy(%22pres%22)": {
+  "file": "0fc763f65068400a1320653eea8c96607e80e4cd.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?pres,pres_qc,temp,temp_qc,psal,psal_qc,pres_adjusted,pres_adjusted_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc,data_mode&platform_number=%225906139%22&cycle_number=238&orderBy(%22pres%22)": {
+  "file": "bfbe20ba179b764eee13c55305bf5967c87c0ffc.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?pres,pres_qc,temp,temp_qc,psal,psal_qc,pres_adjusted,pres_adjusted_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc,data_mode&platform_number=%227901076%22&cycle_number=62&orderBy(%22pres%22)": {
+  "file": "f3d6b8bd7272f633a0bec206136df4d1d07ef9f2.txt"
+ },
+ "https://osmc.noaa.gov/erddap/tabledap/OSMC_flattened.csv?platform_code,platform_type,country,time,latitude,longitude,observation_depth,sst,slp&platform_type=%22DRIFTING%20BUOYS%22&time%3E=2026-11-28T17:36:33Z&latitude%3E=-49.496&latitude%3C=-40.504&longitude%3E=143.641&longitude%3C=156.359": {
+  "file": "b92af2765afbbf14c7cac677896b3fa53d452fa2.txt"
+ },
+ "https://osmc.noaa.gov/erddap/tabledap/OSMC_flattened.csv?platform_code,time,latitude,longitude&platform_type=%22DRIFTING%20BUOYS%22&platform_code=%227810060%22&time%3E=2026-11-27T05:36:33Z": {
+  "file": "7ea68709dc608cf71a345b5617cfaf62f37e8e67.txt"
+ }
+}

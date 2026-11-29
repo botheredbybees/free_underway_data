@@ -1,0 +1,33 @@
+Golden test: the package against the legacy sidecar script
+=========================================================
+
+What it proves
+  The package writes the same CSV files, the same InfluxDB lines (and the same backfill lines) and the same final state as the
+  legacy script it was built from, given the same server answers, clock, position and Copernicus data. Only the README.txt the
+  job writes differs, on purpose, and is not compared. Printed result strings are not compared either.
+
+Run
+  LEGACY_SIDECAR_DIR=<directory holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q
+  Without LEGACY_SIDECAR_DIR the tests are skipped (by design: the legacy script is not part of this repository).
+
+Inputs
+  responses/            Real answers from the Ifremer, NOAA CoastWatch and NOAA OSMC ERDDAP servers (text, one file per URL, named by the
+                        SHA-1 of the URL), index.json (URL -> file, or URL -> the error text of an HTTP 400/404) and meta.json (the
+                        fixed `now`, the ship position, what was tried). Replayed by fixtures.RecordedNet; an unrecorded URL is an error.
+  Sea ice               The Bremen file is not recorded: a synthetic polar-stereographic grid (noisy ice around the ship, a land block) is
+                        written for each implementation into its own cache directory, under the name of the day before `now`.
+  Copernicus            `cmems_open` is replaced on both implementations by the same fake dataset per dataset ID.
+  Position              Both read the same one-row underwaymerger/uwy_data_1min_resolution.csv, five minutes before `now`.
+  Argo limits           ARGO_MAX_NEW_PER_RUN and ARGO_BGC_MAX_NEW_PER_RUN are set to 3 and 2 on both implementations, so only a few
+                        profiles have their levels fetched and the recording stays small.
+
+Re-recording (needs the internet; the answers and so the expected files change, the comparison does not)
+  LEGACY_SIDECAR_DIR=<...> .venv/bin/python tests/golden/record.py
+  It tries candidate positions until core Argo, Argo BGC and drifters each have at least one new row, and records that position
+  (or two positions, run in sequence into the same tree and state, if no single one has all three).
+
+Recorded on 2026-11-29: one position (-45.0, 150.0), now 2026-11-29T05:36:33Z. All five servers answered; no gaps.
+
+The comparison can fail (test_the_comparison_can_fail and test_the_influx_and_state_comparisons_can_fail): a changed character
+in a copy of an output file, a package run with a different number formatter, and a package run with altered InfluxDB lines are
+each reported as a difference. If the golden test fails, the package differs from the legacy script: fix the package, never this test.
