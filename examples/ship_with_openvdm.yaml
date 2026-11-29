@@ -1,0 +1,63 @@
+# A ship that runs OpenVDM and writes a merged one-minute underway CSV into each voyage folder.
+# Copy this file to /etc/free_underway_data.yaml (or anywhere you like), change the lines marked CHANGE,
+# then run: free-underway-data check --config /etc/free_underway_data.yaml
+#
+# The names, addresses and paths below are examples. None of them belongs to a real ship.
+
+voyage:
+  source: openvdm
+  # CHANGE: the address of your OpenVDM getCruiseID service. It answers {"cruiseID": "<voyage ID>"}.
+  url: http://openvdm.example/api/warehouse/getCruiseID
+
+position:
+  source: csv
+  # CHANGE: the merged one-minute file. {voyage_dir} is <output.root>/<voyage ID>.
+  path: "{voyage_dir}/underway/merged_1min.csv"
+  # CHANGE: the names of the three columns in the header line of that file.
+  columns:
+    time: time_utc
+    latitude: latitude_deg
+    longitude: longitude_deg
+  time_format: "%Y-%m-%d %H:%M"     # the time column must be UTC
+  max_age_hours: 3                  # a newest position older than this stops the run (nothing is written)
+
+output:
+  # CHANGE: the folder that holds one folder per voyage. <root>/<voyage ID> must already exist.
+  root: /data/voyages
+  folder: satellite_and_argo_data
+  netcdf: true
+  influx:
+    enabled: false
+
+products:
+  sea_ice:
+    hemisphere: antarctic           # antarctic, arctic, both or none
+  sst_mur: {}
+  chlorophyll_noaa20: {}
+  argo:
+    radius_km: 300
+    days: 10
+  argo_bgc:
+    radius_km: 300
+    days: 10
+  drifters:
+    radius_km: 500
+  # The next four need a free Copernicus Marine account (see docs/quickstart.md, step 5) and the
+  # copernicusmarine package. Remove them, or remove the leading '#', as you need.
+  # currents_sea_level: {}
+  # waves: {}
+  # chlorophyll_copernicus: {}
+  # sst_ostia: {}
+
+accounts:
+  # A file with two lines, COPERNICUSMARINE_SERVICE_USERNAME=... and COPERNICUSMARINE_SERVICE_PASSWORD=...
+  env_file: ~/.free_underway_data.env
+
+metadata:                           # written into the NetCDF global attributes
+  institution: Example Institute
+  creator_name: Example Data Officer
+  platform: RV Example
+
+skip_voyages: []                    # voyage IDs to leave alone, for example port periods
+state_file: ~/.local/state/free_underway_data/state.json
+cache_dir: ~/.cache/free_underway_data

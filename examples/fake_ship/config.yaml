@@ -1,0 +1,38 @@
+# A ship that is not a ship: a fixed position in the Southern Ocean, a fixed voyage name, no account needed.
+# Run it from a copy of this folder (see README.md in this folder). Everything it writes goes under ./out.
+voyage:
+  source: fixed
+  id: FAKE01
+
+position:
+  source: fixed
+  latitude: -60.0
+  longitude: 140.0
+
+output:
+  root: ./out            # the folder ./out/FAKE01 must exist before the first run
+  folder: satellite_and_argo_data
+  netcdf: true           # also build the NetCDF files from the CSV files after each run
+
+products:
+  sea_ice:
+    hemisphere: both     # the Antarctic or the Arctic grid, by the sign of the latitude
+  sst_mur: {}
+  chlorophyll_noaa20: {}
+  argo:
+    radius_km: 300
+    days: 10
+  argo_bgc:
+    radius_km: 300
+    days: 10
+  drifters:
+    radius_km: 500
+
+metadata:                # written into the NetCDF global attributes
+  institution: Example Institute
+  creator_name: Example Data Officer
+  platform: Fake Ship
+
+# Keep the run's memory and its downloads next to the example, not in your home folder.
+state_file: ./state.json
+cache_dir: ./cache
