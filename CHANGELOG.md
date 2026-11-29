@@ -122,7 +122,7 @@ The first release.
 - A state file that cannot be read is treated as lost without a message, and `check` ends with exit code 0 even when a data
   server did not answer (it prints `unreachable` for it).
 - The wheel holds the program only. The source archive (`.tar.gz`) holds the program, `README.md`, `LICENSE`, `pyproject.toml` and the
-  `tests/test_*.py` files, but **not** the rest of `tests/` (`conftest.py`, `fixtures/`, `golden/`), nor `docs/`, `examples/`, `scripts/`,
+  `tests/test_*.py` files, but **not** the rest of `tests/` (`conftest.py`, `fixtures/`, `golden/`), nor `docs/`, `examples/`,
   `CHANGELOG.md` or `CONTRIBUTING.md`. So `pytest tests` in an unpacked source archive does not run: it stops at collection
   with 4 errors (tested: `test_bremen`, `test_fake_ship`, `test_netcdf_real_data` and `test_sops` cannot import their helpers or find
   the documents). Run the tests from a clone of the repository, which holds everything.
