@@ -22,6 +22,7 @@ stand-in server on the same computer).
 | [Troubleshoot](troubleshoot.md) | Data officer | Something stopped, looks wrong, or printed an error |
 | [Credentials](credentials.md) | Data officer | Creating, storing, changing or revoking the Copernicus account and the InfluxDB token |
 | [Recover and rebuild](recover-and-rebuild.md) | Data officer | A file, the state file or an InfluxDB bucket was lost or damaged |
+| [History: files for past voyages](history-past-voyages.md) | Data officer | A voyage was over before the tool was installed: make its files afterwards from a track file |
 | [Publish derived data](publish-derived-data.md) | Data officer | Before anything made from these files leaves the ship or your institution |
 
 ## The SOPs for a maintainer

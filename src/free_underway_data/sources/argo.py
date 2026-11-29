@@ -76,16 +76,17 @@ def search_box(lat, lon, radius_km):
     return lat - dlat, lat + dlat, longitude_ranges(lon, dlon)
 
 
-def argo_profiles_in_range(now, lat, lon, net, radius_km=ARGO_RADIUS_KM, days=ARGO_DAYS, dataset=ARGO_CORE_DATASET):
+def argo_profiles_in_range(now, lat, lon, net, radius_km=ARGO_RADIUS_KM, days=ARGO_DAYS, dataset=ARGO_CORE_DATASET, until=None):
     """Profiles within radius_km of the position in the last days: [{platform_number, cycle_number, time, ..., distance_km}]."""
     lat_lo, lat_hi, lon_ranges = search_box(lat, lon, radius_km)
     since = (now - dt.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    upto = f'&time<={until:%Y-%m-%dT%H:%M:%SZ}' if until else ''      # only when sampling the past: profiles after that time do not exist yet
     fields = 'platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type'
     if dataset == ARGO_CORE_DATASET:
         fields += ',data_mode'                      # the synthetic BGC dataset has no data_mode
     found = {}
     for lo, hi in lon_ranges:
-        q = (f'{fields}&time>={since}'
+        q = (f'{fields}&time>={since}{upto}'
              f'&latitude>={lat_lo:.3f}&latitude<={lat_hi:.3f}&longitude>={lo:.3f}&longitude<={hi:.3f}&distinct()')
         try:
             _, _, rows = parse_erddap_csv(net.get(erddap_url(IFREMER, dataset, 'tabledap', q)).text)
@@ -185,13 +186,13 @@ ARGO_BGC_LEVEL_MAP = dict(
     + [(v[1], (v[0], v[3])) for v in ARGO_BGC_VARS] + [(v[2], (v[0] + '_qc', None)) for v in ARGO_BGC_VARS])
 
 
-def fetch_argo(now, pos, net, state=None, options=None, **_):
+def fetch_argo(now, pos, net, state=None, options=None, as_of=False, **_):
     """Core Argo profiles in range: a summary row per profile (shallowest temperature and salinity) and every level."""
     state = state if state is not None else {}
     seen = state.setdefault('argo_seen', [])
     seen_set = set(seen)
     profiles = argo_profiles_in_range(now, pos[1], pos[2], net, radius_km=(options or {}).get('radius_km', ARGO_RADIUS_KM),
-                                      days=(options or {}).get('days', ARGO_DAYS))
+                                      days=(options or {}).get('days', ARGO_DAYS), **({'until': now} if as_of else {}))
     note_platform_types(state, 'argo', profiles)
     new = [p for p in profiles if f"{p['platform_number']}:{p['cycle_number']}" not in seen_set]
     out, newly_seen = [], []          # the state changes only after every profile worked: a failed run loses nothing
@@ -213,14 +214,15 @@ def fetch_argo(now, pos, net, state=None, options=None, **_):
     return out
 
 
-def fetch_argo_bgc(now, pos, net, state=None, options=None, **_):
+def fetch_argo_bgc(now, pos, net, state=None, options=None, as_of=False, **_):
     """Biogeochemical floats: a summary row per profile (each sensor's shallowest valid value in the top NEAR_SURFACE_DBAR,
     with its QC flag) and every level of the profile."""
     state = state if state is not None else {}
     seen = state.setdefault('argo_bgc_seen', [])
     seen_set = set(seen)
     profiles = argo_profiles_in_range(now, pos[1], pos[2], net, radius_km=(options or {}).get('radius_km', ARGO_RADIUS_KM),
-                                      days=(options or {}).get('days', ARGO_DAYS), dataset=ARGO_BGC_DATASET)
+                                      days=(options or {}).get('days', ARGO_DAYS), dataset=ARGO_BGC_DATASET,
+                                      **({'until': now} if as_of else {}))
     note_platform_types(state, 'argo_bgc', profiles)
     new = [p for p in profiles if f"{p['platform_number']}:{p['cycle_number']}" not in seen_set]
     out, newly_seen = [], []

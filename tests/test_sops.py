@@ -14,9 +14,9 @@ HEADINGS = ["## Purpose", "## When to use it", "## Before you start", "## Steps"
             "## If it goes wrong"]
 EXPECTED_SHIP = {"install", "update", "rollback-and-uninstall", "integrate-with-ship-systems", "send-outputs-ashore",
                  "operate-and-monitor", "voyage-start-and-end", "troubleshoot", "credentials", "recover-and-rebuild",
-                 "publish-derived-data"}
+                 "publish-derived-data", "history-past-voyages"}
 EXPECTED_MAINTAINER = {"add-a-source", "add-an-output", "release"}
-COMMANDS = ("run", "check", "backfill", "netcdf", "--version", "--help")
+COMMANDS = ("run", "check", "backfill", "netcdf", "history", "--version", "--help")
 DOC_FILES = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs").glob("*.md")), *sorted((ROOT / "docs" / "sops").glob("*.md")),
              *sorted((ROOT / "examples").rglob("*.md"))]
 

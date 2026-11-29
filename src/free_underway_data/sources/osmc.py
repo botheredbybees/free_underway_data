@@ -32,13 +32,14 @@ def osmc_rows(net, query):
         raise
 
 
-def drifter_fixes_in_range(now, lat, lon, net, radius_km=DRIFTER_RADIUS_KM, hours=DRIFTER_HOURS):
+def drifter_fixes_in_range(now, lat, lon, net, radius_km=DRIFTER_RADIUS_KM, hours=DRIFTER_HOURS, until=None):
     """Drifter observations of the last `hours` within radius_km of the position: the OSMC rows plus distance_km, nearest first."""
     lat_lo, lat_hi, lon_ranges = search_box(lat, lon, radius_km)
     since = (now - dt.timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    upto = f'&time<={until:%Y-%m-%dT%H:%M:%SZ}' if until else ''      # only when sampling the past
     found = {}
     for lo, hi in lon_ranges:
-        q = (f'{DRIFTER_FIELDS}&platform_type="DRIFTING BUOYS"&time>={since}'
+        q = (f'{DRIFTER_FIELDS}&platform_type="DRIFTING BUOYS"&time>={since}{upto}'
              f'&latitude>={lat_lo:.3f}&latitude<={lat_hi:.3f}&longitude>={lo:.3f}&longitude<={hi:.3f}')
         for r in osmc_rows(net, q):
             try:
@@ -54,11 +55,12 @@ def drifter_fixes_in_range(now, lat, lon, net, radius_km=DRIFTER_RADIUS_KM, hour
     return sorted(found.values(), key=lambda r: (r['distance_km'], r['platform_code'], r['time']))
 
 
-def drifter_track(platform, now, net, hours=DRIFTER_TRACK_HOURS):
+def drifter_track(platform, now, net, hours=DRIFTER_TRACK_HOURS, until=None):
     """[(time, lat, lon)] of one drifter's observations in the last `hours`, oldest first."""
     since = (now - dt.timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    upto = f'&time<={until:%Y-%m-%dT%H:%M:%SZ}' if until else ''
     rows = osmc_rows(net, f'platform_code,time,latitude,longitude&platform_type="DRIFTING BUOYS"&platform_code="{erddap_value(platform)}"'
-                          f'&time>={since}')
+                          f'&time>={since}{upto}')
     track = []
     for r in rows:
         try:
@@ -86,14 +88,18 @@ def in_range(value, bounds):
     return value is not None and bounds[0] <= value <= bounds[1]
 
 
-def fetch_drifters(now, pos, net, state=None, options=None, **_):
+def fetch_drifters(now, pos, net, state=None, options=None, as_of=False, **_):
+    # as_of: the hours between two samples when sampling the past (0 or False for a live run)
     """Surface drifters (NOAA OSMC, GTS data) within DRIFTER_RADIUS_KM, one row per observation first seen in range. Most runs
     write nothing: there is often no drifter in range. A position that jumps away from the drifter's own track is dropped, and a
     temperature or pressure outside a sane range is left empty. No QC flags exist in this feed."""
     state = state if state is not None else {}
     seen = state.setdefault('drifter_seen', [])
     seen_set = set(seen)
-    fixes = drifter_fixes_in_range(now, pos[1], pos[2], net, radius_km=(options or {}).get('radius_km', DRIFTER_RADIUS_KM))
+    # sampling the past: only observations up to the sample time, over the hours since the last sample (a daily sample must not
+    # miss the other half of the day); a live run's call is not changed
+    past = {'hours': max(DRIFTER_HOURS, as_of), 'until': now} if as_of else {}
+    fixes = drifter_fixes_in_range(now, pos[1], pos[2], net, radius_km=(options or {}).get('radius_km', DRIFTER_RADIUS_KM), **past)
     new = [f for f in fixes if f"{f['platform_code']}:{f['time']}" not in seen_set]
     out, newly_seen = [], []          # the state changes only after every fix was handled: a failed run loses nothing
     dropped = 0
@@ -104,7 +110,7 @@ def fetch_drifters(now, pos, net, state=None, options=None, **_):
             if len(tracks) >= DRIFTER_MAX_TRACKS:
                 continue                                  # the rest are looked at in the next run
             try:
-                tracks[code] = drifter_track(code, now, net)
+                tracks[code] = drifter_track(code, now, net, **({'until': now} if as_of else {}))
             except ProductError:
                 tracks[code] = None                       # cannot check this drifter now: try again next run
         if tracks[code] is None:

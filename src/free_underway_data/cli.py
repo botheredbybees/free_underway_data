@@ -6,7 +6,7 @@ import sys
 
 import requests
 
-from . import __version__, registry, runner
+from . import __version__, history, registry, runner
 from .accounts import load_env_file, CMEMS_ENV_PREFIXES
 from .config import ConfigError, load_config
 from .errors import NoPosition, NothingToDo
@@ -58,6 +58,19 @@ def build_parser():
             p.add_argument("--now", help="UTC time to use instead of the clock, YYYY-MM-DDTHH:MM:SSZ (testing)")
         if name in ("run", "netcdf"):
             p.add_argument("--products", help="comma-separated subset of the enabled products")
+    h = sub.add_parser("history", help="make the files for a past voyage from a track file of its positions")
+    h.add_argument("--config", required=True)
+    h.add_argument("--tracks", required=True, help="a track file (time_utc,latitude,longitude), or a folder of <voyage>.csv track files")
+    h.add_argument("--out-root", required=True, help="the folder that receives <voyage>/<output.folder>/ (never the live folder by default)")
+    h.add_argument("--voyage", help="one voyage ID (default: every track file in the folder, except the config's skip_voyages)")
+    h.add_argument("--every", type=int, default=24, help="hours between samples: 1, 2, 3, 4, 6, 8, 12, or a multiple of 24 (default 24)")
+    h.add_argument("--at-hour", type=int, default=12, help="UTC hour of the daily sample when --every is 24 or more (default 12)")
+    h.add_argument("--from", dest="date_from", help="first day to sample, YYYY-MM-DD (default: the start of the track)")
+    h.add_argument("--to", dest="date_to", help="last day to sample, YYYY-MM-DD (default: the end of the track)")
+    h.add_argument("--products", help="comma-separated subset of the enabled products")
+    h.add_argument("--dry-run", action="store_true", help="say what would be sampled; fetch and write nothing")
+    h.add_argument("--ignore-history-limits", action="store_true",
+                   help="try the Copernicus products also for days before their archive starts (see docs/sops/history-past-voyages.md)")
     return ap
 
 
@@ -100,6 +113,8 @@ def main(argv=None):
     if a.voyage and not VOYAGE_RE.fullmatch(a.voyage):     # the voyage ID becomes a folder name: never let it climb out of the root
         print(f"free-underway-data: configuration error:\n- --voyage {a.voyage!r} is not a voyage ID (letters, digits and underscore only)")
         return 2
+    if a.command == "history":
+        return _history(a, cfg, names, now)
     try:
         voyage = a.voyage or resolve_voyage(cfg.voyage, now)
     except (RuntimeError, requests.RequestException) as e:
@@ -134,6 +149,48 @@ def main(argv=None):
             print(f"free-underway-data: another run is already using {cfg.state_file}; nothing done")
             return 0
         return _run(a, cfg, names, voyage, now, folder, influx)
+
+
+def _history(a, cfg, names, now):
+    problems = []
+    if not history.every_is_valid(a.every):
+        problems.append(f"--every {a.every} must be 1, 2, 3, 4, 6, 8 or 12 (hours in a day), or a multiple of 24")
+    if not 0 <= a.at_hour <= 23:
+        problems.append(f"--at-hour {a.at_hour} must be 0 to 23")
+    days = {}
+    for flag, text in (("--from", a.date_from), ("--to", a.date_to)):
+        if text:
+            try:
+                days[flag] = dt.datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=dt.timezone.utc)
+            except ValueError:
+                problems.append(f"{flag} {text!r} must look like 2026-11-29")
+    if not os.path.exists(a.tracks):
+        problems.append(f"--tracks {a.tracks!r} does not exist")
+    if problems:
+        print("free-underway-data: configuration error:\n" + "\n".join(f"- {p}" for p in problems))
+        return 2
+    pairs = history.voyages_in(a.tracks)
+    if os.path.isfile(a.tracks) and a.voyage:
+        pairs = [(a.voyage, a.tracks)]
+    elif a.voyage:
+        pairs = [p for p in pairs if p[0] == a.voyage]
+    else:
+        pairs = [p for p in pairs if p[0] not in cfg.skip_voyages]
+    bad = [v for v, _ in pairs if not VOYAGE_RE.fullmatch(v)]
+    if bad or not pairs:
+        print("free-underway-data: configuration error:\n- " + (f"not voyage IDs (letters, digits and underscore only): {bad}" if bad
+                                                                else f"no track file found in {a.tracks!r}" + (f" for {a.voyage!r}" if a.voyage else "")))
+        return 2
+    out_root = os.path.abspath(os.path.expanduser(a.out_root))
+    if any(n in registry.NEEDS_ACCOUNT for n in names) and not os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME") and not a.dry_run:
+        print("warning: the Copernicus account is not set (accounts.env_file): those products will fail at every sample; "
+              "leave them out with --products or fix the account file")
+    code = 0
+    for voyage, path in pairs:
+        code = max(code, history.history_voyage(cfg, voyage, path, names, out_root, every=a.every, at_hour=a.at_hour,
+                                                date_from=days.get("--from"), date_to=days.get("--to"), dry_run=a.dry_run,
+                                                ignore_limits=a.ignore_history_limits, now=now))
+    return code
 
 
 def _run(a, cfg, names, voyage, now, folder, influx):

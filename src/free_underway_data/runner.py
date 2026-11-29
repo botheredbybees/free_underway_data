@@ -22,9 +22,12 @@ def unwritable_reason(folder):
 
 
 def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_DIR, net=None, position=None, influx=None, options=None,
-        folder_name='satellite_and_argo_data', influx_enabled=False):
+        folder_name='satellite_and_argo_data', influx_enabled=False, as_of=False, source_suffix=''):
     """Run the products once. Returns {product: 'ok: ...' | 'error: ...'}; with an `influx` writer the rows are also sent to
-    InfluxDB (result key 'influx'; a failure there is reported and does not undo the CSV rows)."""
+    InfluxDB (result key 'influx'; a failure there is reported and does not undo the CSV rows).
+
+    as_of (history runs only): the hours between two samples. The products then look for the data as it was at `now`, not the
+    newest there is. source_suffix is added to every row's `source` text, which is how backfilled rows are marked."""
     voyage_dir = os.path.join(out_root, voyage)
     if not os.path.isdir(voyage_dir):
         raise NothingToDo(f'{voyage_dir} does not exist; not creating it')
@@ -47,7 +50,8 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
         stamp = now.strftime('%Y-%m-%dT%H:%M:%SZ')
         started = time.monotonic()
         try:
-            rows = registry.PRODUCTS[name](now, pos, net, cache_dir=cache_dir, state=state, options=(options or {}).get(name, {}))
+            extra = {'as_of': as_of} if as_of else {}          # a live run calls the products exactly as before
+            rows = registry.PRODUCTS[name](now, pos, net, cache_dir=cache_dir, state=state, options=(options or {}).get(name, {}), **extra)
         except ProductError as e:
             results[name] = f'error: {e}'
             status[name] = dict(status.get(name, {}), last_run=stamp, error=str(e)[:300],
@@ -58,6 +62,10 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
             status[name] = dict(status.get(name, {}), last_run=stamp, error=f'{type(e).__name__}: {e}'[:300],
                                 seconds=round(time.monotonic() - started, 1))
             continue
+        if source_suffix:
+            for _sub, _columns, row in rows:
+                if row.get('source'):
+                    row['source'] += source_suffix
         if influx is not None:
             influx_lines.extend(line for sub, _columns, row in rows if (line := sinflux.line_for_row(sub, row, voyage)))
         if not dry_run:

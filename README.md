@@ -97,7 +97,7 @@ products:
 ```
 
 The commands are `check` (looks, writes nothing), `run` (`--dry-run` prints without writing), `netcdf` (rebuilds the NetCDF files from
-the CSV files) and `backfill` (sends the CSV files to InfluxDB). Exit code 0 means fine (or nothing to do yet), 1 means the run did
+the CSV files) `backfill` (sends the CSV files to InfluxDB, not to be confused with the next) and `history` (makes the files for a voyage that is already over, from a track file of its positions: `docs/sops/history-past-voyages.md`). Exit code 0 means fine (or nothing to do yet), 1 means the run did
 not work, and 2 means the configuration is wrong.
 
 ## Run it every three hours

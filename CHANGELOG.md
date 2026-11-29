@@ -6,6 +6,20 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
+## 0.2.0 - 2026-11-30
+
+### Added
+
+- **`free-underway-data history`: make the files for a voyage that is already over.** From a track file (a CSV of `time_utc,latitude,longitude`,
+  one line for each hour) it takes the ship's position at each sample time, asks each product for the data as it was at that time, and
+  writes the same CSV and NetCDF files as the live job, into a folder of its own (`--out-root`, which must be given). One sample a
+  day at 12:00 UTC by default (`--every`, `--at-hour`, `--from`, `--to`). Rows end their `source` text with `[backfilled]`, and
+  `BACKFILLED.txt` is written in the data folder. Samples that finished are remembered, so running the same command again repeats
+  only the failed ones; a day file that was not written by `history` is never touched; the live state file is never used.
+  Where a provider has no data for the days of a voyage (the four Copernicus products have short near-real-time archives) the product
+  is skipped and the output says so (`--ignore-history-limits` tries anyway). See [History: files for past voyages](docs/sops/history-past-voyages.md).
+  Nothing changes for the live commands: their requests to the data servers are exactly what they were.
+
 ## 0.1.1 - 2026-11-29
 
 Two fixes from the first runs on GitHub's test machines and on a ship computer. Nothing to change in your configuration.

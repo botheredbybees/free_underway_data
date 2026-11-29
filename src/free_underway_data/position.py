@@ -1,3 +1,4 @@
+import bisect
 import csv
 import datetime as dt
 import math
@@ -159,3 +160,49 @@ def _raw_reader(cfg, get, post, environ):
     if kind == "erddap":
         return _erddap_reader(cfg, get)
     return _influx_reader(cfg, post, environ)
+
+
+TRACK_COLUMNS = ("time_utc", "latitude", "longitude")
+
+
+def read_track(path):
+    """[(time, lat, lon)] sorted by time, from a track file: a CSV with the columns time_utc (2026-11-29T12:00:00Z), latitude and
+    longitude. A row that is not a time and a valid position is left out."""
+    try:
+        f = open(path, newline="")
+    except OSError as e:
+        raise NoPosition(f"cannot read the track file {path}: {e.strerror or e}")
+    with f:
+        reader = csv.DictReader(f)
+        missing = [c for c in TRACK_COLUMNS if c not in (reader.fieldnames or [])]
+        if missing:
+            raise NoPosition(f"{path}: the header must have the columns {', '.join(TRACK_COLUMNS)}; missing: {', '.join(missing)}")
+        track = []
+        for row in reader:
+            try:
+                track.append(validate_position(_iso(row["time_utc"]), row["latitude"], row["longitude"]))
+            except (ValueError, TypeError, NoPosition):
+                continue
+    track.sort(key=lambda p: p[0])
+    if not track:
+        raise NoPosition(f"{path}: no usable position in the file")
+    return track
+
+
+def make_track_reader(path, tolerance_minutes=90):
+    """A function (voyage_dir, now) -> (time, lat, lon): the fix in a track file nearest to `now`, within tolerance_minutes, for
+    runs that sample the past. The time returned is the fix's own time. `reader.track` holds the whole track."""
+    track = read_track(path)
+    times = [p[0] for p in track]
+
+    def read(voyage_dir, now):
+        i = bisect.bisect_left(times, now)
+        near = [track[j] for j in (i - 1, i) if 0 <= j < len(track)]
+        best = min(near, key=lambda p: abs((p[0] - now).total_seconds()))
+        gap = abs((best[0] - now).total_seconds()) / 60.0
+        if gap > tolerance_minutes:
+            raise NoPosition(f"no position in {os.path.basename(path)} within {tolerance_minutes} min of {now:%Y-%m-%d %H:%M}Z "
+                             f"(the nearest is {gap:.0f} min away)")
+        return best
+    read.track = track
+    return read

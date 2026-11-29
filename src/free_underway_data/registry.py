@@ -144,3 +144,21 @@ PRODUCTS = {
     "sst_ostia": copernicus.fetch_sst_ostia,
 }
 NEEDS_ACCOUNT = frozenset({"currents_sea_level", "waves", "chlorophyll_copernicus", "sst_ostia"})
+
+
+# The files each product writes (the keys of FILES).
+PRODUCT_FILES = {
+    "argo": ("argo", "argo_levels"),
+    "argo_bgc": ("argo_bgc", "argo_bgc_levels"),
+}
+
+# The first day of each product's data, for runs that sample the past (the `history` command). Only the products whose provider
+# keeps a short archive are listed; the others reach back past any voyage. Read from the Copernicus Marine catalogue on 2026-11-29
+# (the near-real-time datasets start on these dates; `chlorophyll_copernicus` keeps about three weeks). A product with no entry has
+# no limit. Use `history --ignore-history-limits` if a provider has since extended an archive.
+HISTORY_START = {
+    "waves": "2022-11-01",
+    "sst_ostia": "2024-01-17",
+    "currents_sea_level": "2024-07-01",
+    "chlorophyll_copernicus": "2026-11-05",
+}

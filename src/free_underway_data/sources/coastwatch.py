@@ -1,6 +1,8 @@
 from ..common import COMMON, common_fields
 from ..errors import ProductError
 from ..net import erddap_url, parse_erddap_csv
+import datetime as dt
+
 from ..util import age_days, box_stats, fnum, parse_time
 
 
@@ -17,17 +19,44 @@ def _unit_key(text):
 
     The `^` is kept on purpose: `mg m^3` (a positive exponent) is a different unit and must not pass for `mg m^-3`."""
     return ''.join(c for c in str(text).lower() if c not in ' .*')
+SST_HISTORY_DAYS = 5          # asking for the past: the newest product in this many days up to the sample time
+CHL_HISTORY_DAYS = 10         # ocean colour has more gaps
+
+
+def _time_selector(now, as_of, days):
+    """`(last)` for a live run. For a run that samples the past (as_of): the days up to the sample time, of which the newest
+    product is kept (see _newest_time)."""
+    if not as_of:
+        return '(last)'
+    stamp = lambda t: t.strftime('%Y-%m-%dT%H:%M:%SZ')
+    return f'({stamp(now - dt.timedelta(days=days))}):({stamp(now)})'
+
+
+def _newest_time(rows, now, as_of):
+    """The rows of the newest time that is not after `now`, when several days were asked for. ERDDAP moves the end of a time
+    range to the nearest time it has, which can be a day AFTER `now` where the data has gaps: such rows are dropped here."""
+    if not as_of or not rows:
+        return rows
+    limit = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+    rows = [r for r in rows if r['time'] <= limit]          # ISO times of one format sort as text
+    if not rows:
+        return rows
+    newest = max(r['time'] for r in rows)
+    return [r for r in rows if r['time'] == newest]
+
+
 SST_BOX_DEG = 0.05
 CHL_BOX_DEG = 0.1
 SST_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'sst_degC', 'sst_box_mean_degC',
                         'sea_ice_fraction', 'box_cells', 'source']
 
 
-def fetch_sst(now, pos, net, **_):
+def fetch_sst(now, pos, net, as_of=False, **_):
     lat, lon = pos[1], pos[2]
-    sel = f'[(last)][({lat - SST_BOX_DEG:.3f}):({lat + SST_BOX_DEG:.3f})][({lon - SST_BOX_DEG:.3f}):({lon + SST_BOX_DEG:.3f})]'
+    sel = f'[{_time_selector(now, as_of, SST_HISTORY_DAYS)}][({lat - SST_BOX_DEG:.3f}):({lat + SST_BOX_DEG:.3f})][({lon - SST_BOX_DEG:.3f}):({lon + SST_BOX_DEG:.3f})]'
     url = erddap_url(COASTWATCH, SST_DATASET, 'griddap', f'analysed_sst{sel},sea_ice_fraction{sel}')
     _, units, rows = parse_erddap_csv(net.get(url).text)
+    rows = _newest_time(rows, now, as_of)
     if units.get('analysed_sst') not in ('degree_C', 'degree_Celsius', 'degrees_C'):
         raise ProductError(f"MUR analysed_sst units are {units.get('analysed_sst')!r}, expected degree_C")
     if not rows:
@@ -46,12 +75,13 @@ CHL_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'chlor_a_m
                         'chlor_a_box_valid_fraction', 'box_cells', 'source']
 
 
-def fetch_ocean_colour(now, pos, net, **_):
+def fetch_ocean_colour(now, pos, net, as_of=False, **_):
     lat, lon = pos[1], pos[2]
-    sel = (f'[(last)][(0.0)][({lat - CHL_BOX_DEG:.3f}):({lat + CHL_BOX_DEG:.3f})]'
+    sel = (f'[{_time_selector(now, as_of, CHL_HISTORY_DAYS)}][(0.0)][({lat - CHL_BOX_DEG:.3f}):({lat + CHL_BOX_DEG:.3f})]'
            f'[({lon - CHL_BOX_DEG:.3f}):({lon + CHL_BOX_DEG:.3f})]')
     url = erddap_url(CHL_SERVER, CHL_DATASET, 'griddap', f'chlor_a{sel}')
     _, units, rows = parse_erddap_csv(net.get(url).text)
+    rows = _newest_time(rows, now, as_of)
     if _unit_key(units.get('chlor_a')) not in CHL_UNITS:
         raise ProductError(f"VIIRS chlor_a units are {units.get('chlor_a')!r}, expected mg m^-3")
     if not rows:
