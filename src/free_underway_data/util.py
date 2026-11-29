@@ -52,3 +52,22 @@ def box_stats(rows, value_col, lat, lon):
     nearest = best if (best is not None and math.isfinite(best)) else None
     mean = float(np.mean(vals)) if vals else None
     return nearest, mean, len(vals) / len(rows)
+
+
+class Rows(list):
+    """Dict rows from a CSV; `.malformed` counts the rows left out because their cell count differs from the header's."""
+    malformed = 0
+
+
+def read_csv_rows(f, into=None):
+    """The dict rows of an open CSV file, leaving out a row with too few or too many cells (a half-written line).
+
+    `csv.DictReader` marks a short row with None values and a long one with a None key. The count is added to `into.malformed`."""
+    import csv
+    into = Rows() if into is None else into
+    for row in csv.DictReader(f):
+        if None in row or None in row.values():
+            into.malformed += 1
+        else:
+            into.append(row)
+    return into

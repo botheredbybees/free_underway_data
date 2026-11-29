@@ -1,5 +1,4 @@
 """Build CF NetCDF files from the sidecar CSVs. The CSVs are the record; these files are rebuilt from them."""
-import csv
 import datetime as dt
 import glob
 import math
@@ -9,6 +8,7 @@ import numpy as np
 
 from .. import __version__
 from ..registry import FILES
+from ..util import Rows, read_csv_rows
 from . import nc_specs
 
 TIME_UNITS = "seconds since 1970-01-01T00:00:00Z"
@@ -16,13 +16,24 @@ EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
 
 def read_family(folder, sub):
-    """The daily CSVs of one product, oldest file first, as dict rows."""
+    """The daily CSVs of one product, oldest file first, as dict rows. A row with the wrong number of cells (a half-written
+    line) is left out; `.malformed` on the result counts them."""
     subdir, prefix = FILES[sub]
-    rows = []
+    rows = Rows()
     for path in sorted(glob.glob(os.path.join(folder, subdir, f"{prefix}_*.csv"))):
         with open(path, newline="") as f:
-            rows.extend(csv.DictReader(f))
+            read_csv_rows(f, rows)
     return rows
+
+
+def malformed_comment(malformed):
+    return f"{malformed} malformed CSV row(s) were left out" if malformed else ""
+
+
+def set_comment(ds, *parts):
+    text = "; ".join(p for p in parts if p)
+    if text:
+        ds.comment = text
 
 
 def to_seconds(text):
@@ -81,7 +92,7 @@ def set_var_attrs(v, units, long_name, standard_name=None, valid_min=None, valid
         v.valid_min, v.valid_max = v.dtype.type(valid_min), v.dtype.type(valid_max)   # CF wants them in the variable's own type
 
 
-def build_trajectory(path, voyage, product, rows, meta):
+def build_trajectory(path, voyage, product, rows, meta, malformed=0):
     import netCDF4
     spec = nc_specs.TRAJECTORY_SPECS[product]
     rows = sorted(rows, key=lambda r: r["ship_time_utc"])
@@ -121,6 +132,7 @@ def build_trajectory(path, voyage, product, rows, meta):
             set_var_attrs(v, units, long_name, std, vmin, vmax)
             v.coordinates = "time latitude longitude"
         global_attributes(ds, meta, voyage, spec["title"], times, lats, lons, "trajectory")
+        set_comment(ds, malformed_comment(malformed))
     os.replace(tmp, path)
     return path
 
@@ -229,7 +241,7 @@ def ragged_groups(profile_rows, level_rows):
     return [(p, by.get(profile_key(p), [])) for p in profiles], orphans
 
 
-def build_profiles(path, voyage, family, profile_rows, level_rows, meta):
+def build_profiles(path, voyage, family, profile_rows, level_rows, meta, malformed=0):
     """Argo profiles as a CF contiguous ragged array: dimension profile, and obs holding every level in profile order."""
     import netCDF4
     groups, orphans = ragged_groups(profile_rows, level_rows)
@@ -275,13 +287,12 @@ def build_profiles(path, voyage, family, profile_rows, level_rows, meta):
                 qc_variable(ds, qc, [lv.get(qc) for lv in levels], "obs", f"quality flag of {long_name} (Argo flag scale)")
                 v.ancillary_variables = qc
         global_attributes(ds, meta, voyage, nc_specs.PROFILE_TITLES[family], times, lats, lons, "profile")
-        if orphans:
-            ds.comment = f"{orphans} level rows had no profile row and were left out"
+        set_comment(ds, f"{orphans} level rows had no profile row and were left out" if orphans else "", malformed_comment(malformed))
     os.replace(tmp, path)
     return path
 
 
-def build_drifters(path, voyage, rows, meta):
+def build_drifters(path, voyage, rows, meta, malformed=0):
     """Drifter observations as a CF contiguous ragged array: dimension trajectory (one per buoy), obs in buoy then time order."""
     import netCDF4
     seen, kept = set(), []
@@ -319,38 +330,55 @@ def build_drifters(path, voyage, rows, meta):
                 v.coordinates = "time latitude longitude"
         char_array(ds, "source", [r.get("source") for r in obs], "obs", long_name="data source")
         global_attributes(ds, meta, voyage, nc_specs.TITLE_DRIFTERS, times, lats, lons, "trajectory")
+        set_comment(ds, malformed_comment(malformed))
     os.replace(tmp, path)
     return path
 
 
-def build_other(folder, voyage, product, meta, outdir):
-    """Argo (core, biogeochemical) and drifters; None when there is no profile or buoy row yet."""
+class Paths(list):
+    """The files written; `.malformed` counts the CSV rows left out of them because they were cut off or had extra cells."""
+    malformed = 0
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.by_product = {}
+
+
+def build_other(folder, voyage, product, meta, outdir, tally=None):
+    """Argo (core, biogeochemical) and drifters; None when there is no profile or buoy row yet. Skipped rows add to tally.malformed."""
+    tally = Paths() if tally is None else tally
     if product in nc_specs.PROFILE_LEVEL_VARS:
         profile_rows = read_family(folder, product)
+        tally.malformed += profile_rows.malformed
         if not profile_rows:
             return None
         level_rows = read_family(folder, product + "_levels")
+        tally.malformed += level_rows.malformed
         os.makedirs(outdir, exist_ok=True)
-        return build_profiles(os.path.join(outdir, f"{product}_{voyage}.nc"), voyage, product, profile_rows, level_rows, meta)
+        return build_profiles(os.path.join(outdir, f"{product}_{voyage}.nc"), voyage, product, profile_rows, level_rows, meta,
+                              profile_rows.malformed + level_rows.malformed)
     if product == "drifters":
         rows = read_family(folder, product)
+        tally.malformed += rows.malformed
         if not rows:
             return None
         os.makedirs(outdir, exist_ok=True)
-        return build_drifters(os.path.join(outdir, f"drifters_{voyage}.nc"), voyage, rows, meta)
+        return build_drifters(os.path.join(outdir, f"drifters_{voyage}.nc"), voyage, rows, meta, rows.malformed)
     return None
 
 
-def build_product(folder, voyage, product, meta):
-    """Build one product's NetCDF file from its CSVs; None when there are no rows yet."""
+def build_product(folder, voyage, product, meta, tally=None):
+    """Build one product's NetCDF file from its CSVs; None when there are no rows yet. Skipped rows add to tally.malformed."""
     outdir = os.path.join(folder, "netcdf")
     if product not in nc_specs.TRAJECTORY_SPECS:
-        return build_other(folder, voyage, product, meta, outdir)
+        return build_other(folder, voyage, product, meta, outdir, tally)
     rows = read_family(folder, product)
+    if tally is not None:
+        tally.malformed += rows.malformed
     if not rows:
         return None
     os.makedirs(outdir, exist_ok=True)
-    return build_trajectory(os.path.join(outdir, f"{product}_{voyage}.nc"), voyage, product, rows, meta)
+    return build_trajectory(os.path.join(outdir, f"{product}_{voyage}.nc"), voyage, product, rows, meta, rows.malformed)
 
 
 def _folder(cfg, voyage):
@@ -358,11 +386,14 @@ def _folder(cfg, voyage):
 
 
 def build_all(cfg, voyage, names, now):
-    """Build the file of every named product that has CSV rows; the paths written."""
+    """Build the file of every named product that has CSV rows; the paths written (`.malformed`: CSV rows left out)."""
     folder = _folder(cfg, voyage)
-    paths = []
+    paths = Paths()
     for name in names:
-        path = build_product(folder, voyage, name, cfg.metadata)
+        before = paths.malformed
+        path = build_product(folder, voyage, name, cfg.metadata, paths)
+        if paths.malformed > before:
+            paths.by_product[name] = paths.malformed - before
         if path:
             paths.append(path)
     return paths
@@ -405,12 +436,14 @@ def build_command(cfg, voyage, names, now):
     paths = build_all(cfg, voyage, names, now)
     if not paths:
         print(f"free-underway-data {voyage}: no data yet, no NetCDF files written")
-        return 0
-    print(f"free-underway-data {voyage}: wrote {len(paths)} NetCDF file(s)")
+    else:
+        print(f"free-underway-data {voyage}: wrote {len(paths)} NetCDF file(s)")
     for p in paths:
         print(f"  {p}")
         for message in warn_out_of_range(p):
             print(f"warning: {os.path.basename(p)}: {message}")
+    for product, n in paths.by_product.items():
+        print(f"warning: {product}: {n} malformed CSV row(s) skipped")
     return 0
 
 
@@ -419,7 +452,8 @@ def build_after_run(cfg, voyage, names, now):
     try:
         paths = build_all(cfg, voyage, names, now)
         flagged = sum(len(warn_out_of_range(p)) for p in paths)
-        return f"ok: {len(paths)} file(s)" + (f"; warning: {flagged} variable(s) have values outside their valid range" if flagged else "")
+        return (f"ok: {len(paths)} file(s)" + (f"; warning: {flagged} variable(s) have values outside their valid range" if flagged else "")
+                + (f"; warning: {paths.malformed} malformed CSV row(s) skipped" if paths.malformed else ""))
     except ImportError:
         return "error: free_underway_data[netcdf] needs the netCDF4 package (pip install free_underway_data[netcdf])"
     except Exception as e:

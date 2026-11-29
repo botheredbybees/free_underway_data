@@ -15,13 +15,13 @@ Layout (the bucket and org come from the configuration; the bucket defaults to s
   * drifters (NOAA OSMC surface drifting buoys) are one point per observation, stamped with the observation time, tag platform_code.
 An empty CSV field is left out of the point (no value is not a zero). Field types are fixed per column so a re-run cannot clash.
 """
-import csv
 import datetime as dt
 import math
 import os
 
 import requests
 
+from ..util import read_csv_rows
 from ._lineproto import escape_tag
 
 BATCH = 5000
@@ -179,9 +179,14 @@ def from_config(cfg, environ=os.environ, post=requests.post):
     return Influx(cfg["url"], cfg["org"], cfg.get("bucket", "satellite_context"), token, post)
 
 
+class Lines(list):
+    """The lines of a backfill; `.malformed` counts the CSV rows left out because they were cut off or had extra cells."""
+    malformed = 0
+
+
 def backfill_lines(folder, voyage, files):
     """Lines for every sidecar CSV already in the voyage's satellite_and_argo_data folder. files: {product: (subdir, prefix)}."""
-    lines = []
+    lines = Lines()
     for product, (subdir, prefix) in files.items():
         d = os.path.join(folder, subdir)
         if not os.path.isdir(d):
@@ -189,5 +194,7 @@ def backfill_lines(folder, voyage, files):
         for name in sorted(os.listdir(d)):
             if name.startswith(prefix + '_') and name.endswith('.csv') and name[len(prefix) + 1:-4].count('-') == 2:
                 with open(os.path.join(d, name), newline='') as f:
-                    lines.extend(lines_for_rows(product, csv.DictReader(f), voyage))
+                    rows = read_csv_rows(f)
+                lines.malformed += rows.malformed           # a cut-off row is left out, not sent as a partial point
+                lines.extend(lines_for_rows(product, rows, voyage))
     return lines

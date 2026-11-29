@@ -86,6 +86,7 @@ def influx_backfill(voyage, out_root, influx, dry_run=False, folder_name='satell
     """Send every sidecar CSV already in the voyage folder to InfluxDB (after a lost bucket, or for files older than the writer)."""
     folder = os.path.join(out_root, voyage, folder_name)
     lines = sinflux.backfill_lines(folder, voyage, registry.FILES)
+    warning = f'; warning: {lines.malformed} malformed CSV row(s) skipped' if lines.malformed else ''
     if dry_run:
-        return f'{len(lines)} point(s) from {folder} would be written'
-    return f'{influx.write(lines)} point(s) from {folder} written'
+        return f'{len(lines)} point(s) from {folder} would be written' + warning
+    return f'{influx.write(lines)} point(s) from {folder} written' + warning
