@@ -228,3 +228,29 @@ def test_the_whole_longitude_range_starts_where_the_500_km_circle_reaches_89_5_d
     net = DrifterBoxNet([])
     osmc.drifter_fixes_in_range(DRIFT_NOW, lat, 20.0, net)
     assert ('longitude>=-180.000&longitude<=180.000' in urllib.parse.unquote(net.urls[0])) is full
+
+
+def test_a_drifter_at_the_edge_of_a_500_km_circle_at_80_south_is_found():
+    import urllib.parse
+    from test_argo import destination
+
+    edge = max(range(0, 3600), key=lambda i: abs(destination(-80.0, 0.0, i / 10, 499.0)[1]))     # where the circle reaches furthest in longitude
+    plat, plon = destination(-80.0, 0.0, edge / 10, 499.0)
+    row = {'platform_code': '1234567', 'platform_type': 'DRIFTING BUOYS', 'country': 'AU', 'time': '2026-11-27T12:00:00Z',
+           'latitude': plat, 'longitude': plon, 'observation_depth': 0, 'sst': -1.0, 'slp': 990.0}
+
+    class BoxNet:
+        urls, bytes = [], 0
+
+        def get(self, url):
+            import re
+            q = urllib.parse.unquote(url)
+            la, lb, lo, hi = (float(x) for x in re.search(
+                r'latitude>=(-?[\d.]+)&latitude<=(-?[\d.]+)&longitude>=(-?[\d.]+)&longitude<=(-?[\d.]+)', q).groups())
+            if not (la <= plat <= lb and lo <= plon <= hi):
+                raise ProductError('HTTP 404 from x: Not Found')
+            return FakeResponse(','.join(osmc.DRIFTER_FIELDS.split(',')) + '\n' + ','.join([''] * 9) + '\n'
+                                + ','.join(str(row[k]) for k in osmc.DRIFTER_FIELDS.split(',')) + '\n')
+
+    got = osmc.drifter_fixes_in_range(NOW, -80.0, 0.0, BoxNet(), radius_km=500.0)
+    assert [f['platform_code'] for f in got] == ['1234567']

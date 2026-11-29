@@ -74,6 +74,10 @@ The first release.
   unit other than `mg m^-3` is refused. MUR (`jplMURSST41`) is still served from `coastwatch.pfeg.noaa.gov` without a redirect.
   A redirect to another host is now followed as before but reported: the run's summary line ends `warning: <host> redirected to
   <host>; the data source may have moved`, once per pair.
+- Argo and drifter searches at high latitude missed records inside the radius: from 70 degrees of latitude the longitude half-width
+  of the search box is now the exact one for a circle on a sphere, `asin(sin(radius / R) / cos(latitude))` (before it was
+  `radius / (111.2 cos latitude)`, too narrow at 80 and 85 degrees: at 80 S a 500 km drifter search missed about 6 % of the circle).
+  Below 70 degrees the query is unchanged.
 
 ### Known limitations
 

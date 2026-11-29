@@ -161,7 +161,7 @@ Do not treat an empty `chlor_a_mg_m3` next to a box mean as a fault: the nearest
 - **What is sampled:** every profile within `radius_km` (default 300) of the ship in the last `days` (default 10). A profile is
   listed **once**, the first time the job sees it. A new voyage starts the list again. Each run writes at most 40 new profiles;
   the rest follow in the next run. The search is a box round the ship (the longitude width grows with the cosine of the
-  latitude); when the circle reaches 89.5 degrees of latitude or more (for example the ship at 87 N with the default radius) the
+  latitude, and from 70 degrees of latitude it is the exact width for a circle on a sphere); when the circle reaches 89.5 degrees of latitude or more (for example the ship at 87 N with the default radius) the
   whole longitude range is searched, and the great-circle distance to `radius_km` decides what is kept.
 - **Update lag:** profiles reach the data centres within hours to a day or two. In a real run on 29 November 2026 the
   newest profile was 0.59 days old.

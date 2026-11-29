@@ -329,3 +329,56 @@ def test_the_whole_longitude_range_starts_where_the_300_km_circle_reaches_89_5_d
     net = BoxNet([])
     argo.argo_profiles_in_range(NOW, lat, 20.0, net)
     assert ('longitude>=-180.000&longitude<=180.000' in urllib.parse.unquote(net.urls[0])) is full
+
+
+# --- the longitude half-width between 70 degrees and the pole (final review I8) ------------------------------------------
+
+import math
+
+from free_underway_data.util import EARTH_RADIUS_KM, haversine_km
+
+
+def destination(lat, lon, bearing_deg, km):
+    """The point km away from (lat, lon) along a great circle, on the sphere the package measures distances on."""
+    d, b, p1, l1 = km / EARTH_RADIUS_KM, math.radians(bearing_deg), math.radians(lat), math.radians(lon)
+    p2 = math.asin(math.sin(p1) * math.cos(d) + math.cos(p1) * math.sin(d) * math.cos(b))
+    l2 = l1 + math.atan2(math.sin(b) * math.sin(d) * math.cos(p1), math.cos(d) - math.sin(p1) * math.sin(p2))
+    return math.degrees(p2), (math.degrees(l2) + 180.0) % 360.0 - 180.0
+
+
+def in_box(box, lat, lon):
+    lat_lo, lat_hi, lon_ranges = box
+    return lat_lo <= lat <= lat_hi and any(lo <= lon <= hi for lo, hi in lon_ranges)
+
+
+@pytest.mark.parametrize('lat,radius', [(-80.0, 500.0), (-80.0, 300.0), (-85.0, 300.0), (-85.0, 500.0), (78.0, 500.0), (78.0, 300.0),
+                                        (70.0, 500.0), (-70.0, 300.0), (82.0, 300.0)])
+def test_the_search_box_holds_every_point_of_the_circle_at_high_latitude(lat, radius):
+    box = argo.search_box(lat, 40.0, radius)
+    missed = [b for b in range(0, 360, 1) if not in_box(box, *destination(lat, 40.0, b, radius))]    # exactly at the radius
+    assert missed == []
+
+
+def test_a_record_exactly_at_the_radius_east_of_the_ship_is_in_the_box():
+    lat, radius = -80.0, 500.0
+    # the bearing at which the circle reaches its largest longitude difference: cos(bearing) = sin(lat1)/... found by search
+    best = max(range(0, 3600), key=lambda i: abs(destination(lat, 0.0, i / 10, radius)[1]))
+    plat, plon = destination(lat, 0.0, best / 10, radius)
+    assert abs(haversine_km(lat, 0.0, plat, plon) - radius) < 1e-6
+    assert in_box(argo.search_box(lat, 0.0, radius), plat, plon)
+
+
+def test_argo_finds_the_profile_at_the_edge_of_a_300_km_circle_at_80_south():
+    edge = max(range(0, 3600), key=lambda i: abs(destination(-80.0, 0.0, i / 10, 299.5)[1]))     # where the circle reaches furthest in longitude
+    plat, plon = destination(-80.0, 0.0, edge / 10, 299.5)
+    net = BoxNet([polar_profile('7000002', plat, plon)])
+    got = argo.argo_profiles_in_range(NOW, -80.0, 0.0, net, radius_km=300.0)
+    assert [p['platform_number'] for p in got] == ['7000002']
+
+
+@pytest.mark.parametrize('lat', [-69.9, -45.0, 0.0, 69.0, 69.99])
+def test_below_70_degrees_the_box_is_the_old_one(lat):
+    lat_lo, lat_hi, ranges = argo.search_box(lat, 10.0, 300.0)
+    dlon = 300.0 / (111.2 * math.cos(math.radians(lat)))
+    assert (lat_lo, lat_hi) == (lat - 300.0 / 111.2, lat + 300.0 / 111.2)
+    assert ranges == [(10.0 - dlon, 10.0 + dlon)]

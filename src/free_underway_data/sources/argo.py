@@ -3,7 +3,7 @@ import math
 
 from ..errors import ProductError
 from ..net import erddap_url, parse_erddap_csv
-from ..util import age_days, fnum, haversine_km, parse_time
+from ..util import EARTH_RADIUS_KM, age_days, fnum, haversine_km, parse_time
 
 
 IFREMER = 'https://erddap.ifremer.fr/erddap'
@@ -50,18 +50,26 @@ def longitude_ranges(lon, dlon):
 
 
 POLAR_BOX_DEG = 89.5       # a search circle that reaches this latitude is searched over all longitudes
+EXACT_BOX_FROM_DEG = 70.0  # from this latitude the longitude half-width is the exact one (the simple one is too narrow there)
+BOX_PAD_DEG = 0.001        # the query writes 3 decimals; a record exactly at the radius must not be rounded out of the box
 
 
 def search_box(lat, lon, radius_km):
     """(latitude low, latitude high, [(longitude low, longitude high), ...]) of the box that holds the circle round the position.
 
-    Away from the poles the longitude half-width is radius / (111.2 cos latitude). Near a pole that grows without limit (and is
-    wrong for a circle that holds the pole), so when the circle reaches 89.5 degrees, or cos(latitude) is tiny, every longitude is
-    searched and the great-circle distance filter that follows keeps only what is inside the radius."""
+    Below 70 degrees the longitude half-width is radius / (111.2 cos latitude). From 70 degrees it is the exact half-width of a
+    circle on a sphere, asin(sin(radius / R) / cos(latitude)), which the simple formula underestimates (it misses records inside the
+    radius at 80 and 85 degrees). When the circle reaches 89.5 degrees, or cos(latitude) is tiny, it holds or nearly holds the pole
+    and every longitude is searched; the great-circle distance filter that follows keeps only what is inside the radius."""
     dlat = radius_km / 111.2
     cos_lat = math.cos(math.radians(lat))
     if abs(lat) + dlat >= POLAR_BOX_DEG or cos_lat < 1e-3:
         return max(lat - dlat, -90.0), min(lat + dlat, 90.0), [(-180.0, 180.0)]
+    if abs(lat) >= EXACT_BOX_FROM_DEG:
+        angle = radius_km / EARTH_RADIUS_KM
+        dlat = max(dlat, math.degrees(angle)) + BOX_PAD_DEG
+        dlon = math.degrees(math.asin(min(1.0, math.sin(angle) / cos_lat))) + BOX_PAD_DEG
+        return lat - dlat, lat + dlat, longitude_ranges(lon, dlon)
     dlon = min(180.0, radius_km / (111.2 * max(cos_lat, 0.05)))
     return lat - dlat, lat + dlat, longitude_ranges(lon, dlon)
 
