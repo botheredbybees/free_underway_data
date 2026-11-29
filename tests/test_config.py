@@ -89,3 +89,34 @@ def test_a_yaml_file_is_read(tmp_path):
 def test_the_registry_names_match_the_config_names():
     from free_underway_data import registry  # added in Task 5; this test is enabled there
     assert tuple(registry.PRODUCTS) == PRODUCT_NAMES
+
+
+def test_products_may_be_a_plain_list_of_names():
+    assert list(load_config(minimal(products=["waves", "argo"])).products) == ["argo", "waves"]
+
+
+def test_a_section_that_is_not_a_block_is_a_config_error_not_a_crash():
+    with pytest.raises(ConfigError, match="voyage"):
+        load_config(minimal(voyage="fixed"))
+    with pytest.raises(ConfigError, match="products"):
+        load_config(minimal(products="argo"))
+    with pytest.raises(ConfigError, match="products.argo"):
+        load_config(minimal(products={"argo": "wide"}))
+    with pytest.raises(ConfigError, match="mapping"):
+        load_config([])
+
+
+def test_skip_voyages_must_be_a_list_and_numbers_become_text():
+    assert load_config(minimal(skip_voyages=[202627010, "V2"])).skip_voyages == ["202627010", "V2"]
+    with pytest.raises(ConfigError, match="skip_voyages"):
+        load_config(minimal(skip_voyages="V1"))
+
+
+def test_a_boolean_is_not_a_number_of_kilometres():
+    with pytest.raises(ConfigError, match="radius_km"):
+        load_config(minimal(products={"argo": {"radius_km": True}}))
+
+
+def test_switches_must_be_true_or_false():
+    with pytest.raises(ConfigError, match="output.netcdf"):
+        load_config(minimal(output={"root": "/x", "netcdf": "sometimes"}))

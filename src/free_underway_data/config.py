@@ -57,8 +57,18 @@ def _need(section, name, keys, errors):
 
 def _products(raw, errors):
     out = {}
+    if isinstance(raw, list) and all(isinstance(n, str) for n in raw):
+        raw = {n: {} for n in raw}
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        errors.append("products must be a mapping of product name to options, or a list of names")
+        return {}
     for name in PRODUCT_NAMES:
-        if name not in (raw or {}):
+        if name not in raw:
+            continue
+        if raw[name] is not None and not isinstance(raw[name], dict):
+            errors.append(f"products.{name} must be a block of options (or left empty)")
             continue
         opts = dict(raw[name] or {})
         if opts.pop("enabled", True) is False:
@@ -70,10 +80,10 @@ def _products(raw, errors):
             elif opts["hemisphere"] == "none":
                 continue
         for key in POSITIVE_OPTIONS:
-            if key in opts and not (isinstance(opts[key], (int, float)) and opts[key] > 0):
+            if key in opts and (isinstance(opts[key], bool) or not isinstance(opts[key], (int, float)) or opts[key] <= 0):
                 errors.append(f"products.{name}.{key} must be a positive number")
         out[name] = opts
-    for name in raw or {}:
+    for name in raw:
         if name not in PRODUCT_NAMES:
             errors.append(f"products.{name} is not a known product (known: {', '.join(PRODUCT_NAMES)})")
     if not out and not any(e.startswith("products.") for e in errors):
@@ -82,14 +92,30 @@ def _products(raw, errors):
 
 
 def load_config(source):
-    if isinstance(source, dict):
-        raw = source
-    else:
+    if isinstance(source, (str, os.PathLike)):
         with open(os.path.expanduser(source)) as f:
             raw = yaml.safe_load(f) or {}
+    else:
+        raw = source
+    if not isinstance(raw, dict):
+        raise ConfigError("- the configuration must be a mapping of settings (voyage, position, output, products, ...)")
     errors = [f"unknown top-level key {k!r} (known: {', '.join(TOP_LEVEL)})" for k in raw if k not in TOP_LEVEL]
+    shape = []
+    for key in ("voyage", "position", "output", "accounts", "metadata"):
+        if raw.get(key) is not None and not isinstance(raw[key], dict):
+            shape.append(f"{key} must be a block of settings (key: value lines), not {type(raw[key]).__name__}")
+    if shape:  # later code assumes these are blocks, so stop here
+        raise ConfigError("\n".join("- " + e for e in errors + shape))
     cfg = _merge(DEFAULTS, {k: v for k, v in raw.items() if k != "products"})
     voyage, position, output = raw.get("voyage") or {}, cfg["position"], cfg["output"]
+    if not isinstance(cfg["skip_voyages"], list) and cfg["skip_voyages"] is not None:
+        errors.append("skip_voyages must be a list of voyage IDs")
+    for label, flag in (("output.netcdf", output["netcdf"]),
+                        ("output.influx.enabled", output["influx"].get("enabled") if isinstance(output["influx"], dict) else None)):
+        if flag is not None and not isinstance(flag, bool):
+            errors.append(f"{label} must be true or false")
+    if not isinstance(output["influx"], dict):
+        errors.append("output.influx must be a block of settings (key: value lines)")
     if voyage.get("source") not in VOYAGE_SOURCES:
         errors.append(f"voyage.source must be one of {', '.join(VOYAGE_SOURCES)}")
     else:
@@ -107,5 +133,5 @@ def load_config(source):
     if errors:
         raise ConfigError("\n".join("- " + e for e in errors))
     return Config(voyage=voyage, position=position, output=output, products=products, accounts=cfg["accounts"],
-                  metadata=cfg["metadata"], skip_voyages=list(cfg["skip_voyages"] or []),
+                  metadata=cfg["metadata"], skip_voyages=[str(v) for v in (cfg["skip_voyages"] or [])],
                   state_file=os.path.expanduser(cfg["state_file"]), cache_dir=os.path.expanduser(cfg["cache_dir"]))
