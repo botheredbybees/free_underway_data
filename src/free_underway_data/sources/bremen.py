@@ -38,15 +38,18 @@ import os
 import numpy as np
 
 from ..common import COMMON, common_fields
+from ..config import DEFAULT_CACHE_DIR
 from ..errors import ProductError
 from ..util import age_days, fnum
 
-CACHE_DIR = os.path.expanduser("~/.cache/free_underway_data")
+CACHE_DIR = os.path.expanduser(DEFAULT_CACHE_DIR)
 
+BREMEN = 'https://data.seaice.uni-bremen.de/amsr2'
+SEA_ICE_DATASETS = {'antarctic': 'asi-AMSR2-s3125-v5.4', 'arctic': 'asi-AMSR2-n3125-v5.4'}      # the InfluxDB dataset tags too
 HEMISPHERES = {
-    'antarctic': {'url': 'https://data.seaice.uni-bremen.de/amsr2/asi_daygrid_swath/s3125/{y}/{mon}/Antarctic3125/'
+    'antarctic': {'url': BREMEN + '/asi_daygrid_swath/s3125/{y}/{mon}/Antarctic3125/'
                          'asi-AMSR2-s3125-{ymd}-v5.4.tif', 'crs': 'EPSG:3976', 'source': 'Bremen AMSR2 3.125 km v5.4'},
-    'arctic': {'url': 'https://data.seaice.uni-bremen.de/amsr2/asi_daygrid_swath/n3125/{y}/{mon}/Arctic3125/'
+    'arctic': {'url': BREMEN + '/asi_daygrid_swath/n3125/{y}/{mon}/Arctic3125/'
                       'asi-AMSR2-n3125-{ymd}-v5.4.tif', 'crs': 'EPSG:3413',
                'source': 'Bremen AMSR2 3.125 km v5.4 (Arctic grid)'},
 }

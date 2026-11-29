@@ -25,7 +25,7 @@ def current_voyage(url, get=None):
         voyage = r.json()['cruiseID']
     except (ValueError, KeyError, TypeError):
         raise RuntimeError(f'OpenVDM getCruiseID answered without a cruiseID: {r.text[:80]!r}')
-    if not isinstance(voyage, str) or not re.fullmatch(r'[A-Za-z0-9_]+', voyage):
+    if not isinstance(voyage, str) or not VOYAGE_RE.fullmatch(voyage):
         raise RuntimeError(f'OpenVDM getCruiseID gave {voyage!r}, which is not a voyage ID')
     return voyage
 

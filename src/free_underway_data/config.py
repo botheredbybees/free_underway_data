@@ -23,6 +23,7 @@ METADATA_KEYS = ("institution", "creator_name", "platform")
 PRODUCT_KEYS = {"sea_ice": ("hemisphere",), "argo": ("radius_km", "days"), "argo_bgc": ("radius_km", "days"), "drifters": ("radius_km",)}
 CREDENTIAL_KEYS = ("password", "passwd", "secret", "token", "username", "user", "api_key", "apikey")
 
+DEFAULT_CACHE_DIR = "~/.cache/free_underway_data"
 DEFAULTS = {
     "position": {"max_age_hours": 3.0, "time_format": "%Y-%m-%d %H:%M"},
     "output": {"folder": "satellite_and_argo_data", "netcdf": False,
@@ -31,7 +32,7 @@ DEFAULTS = {
     "metadata": {"institution": "", "creator_name": "", "platform": ""},
     "skip_voyages": [],
     "state_file": "~/.local/state/free_underway_data/state.json",
-    "cache_dir": "~/.cache/free_underway_data",
+    "cache_dir": DEFAULT_CACHE_DIR,
 }
 
 

@@ -22,36 +22,37 @@ import os
 
 import requests
 
+from ..sources import argo, bremen, coastwatch, copernicus, osmc
 from ..util import read_csv_rows
 from ._lineproto import escape_tag
 
 BATCH = 5000
 
-ARCTIC_SEA_ICE_DATASET = 'asi-AMSR2-n3125-v5.4'      # the Antarctic dataset, asi-AMSR2-s3125-v5.4, is the SPEC default
+ARCTIC_SEA_ICE_DATASET = bremen.SEA_ICE_DATASETS['arctic']      # the Antarctic dataset is the SPEC default
 SHIP = ['ship_latitude', 'ship_longitude', 'product_age_days']
 # product -> measurement, time column, tags (CSV columns), constant tags, float fields, int fields, string fields
 SPEC = {
-    'sea_ice': dict(measurement='sea_ice', time='ship_time_utc', tags=[], const={'dataset': 'asi-AMSR2-s3125-v5.4'},
+    'sea_ice': dict(measurement='sea_ice', time='ship_time_utc', tags=[], const={'dataset': bremen.SEA_ICE_DATASETS['antarctic']},
                     floats=SHIP + ['sea_ice_concentration_pct', 'sea_ice_concentration_3x3_mean_pct', 'ice_edge_distance_km'],
                     ints=[], strings=['product_valid_date']),
-    'sst_mur': dict(measurement='sst_mur', time='ship_time_utc', tags=[], const={'dataset': 'jplMURSST41'},
+    'sst_mur': dict(measurement='sst_mur', time='ship_time_utc', tags=[], const={'dataset': coastwatch.SST_DATASET},
                     floats=SHIP + ['sst_degC', 'sst_box_mean_degC', 'sea_ice_fraction'], ints=['box_cells'],
                     strings=['product_valid_time_utc']),
     'sst_ostia': dict(measurement='sst_ostia', time='ship_time_utc', tags=[],
-                      const={'dataset': 'METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2'}, floats=SHIP + ['sst_degC', 'sea_ice_fraction'],
+                      const={'dataset': copernicus.SST_OSTIA_DATASET}, floats=SHIP + ['sst_degC', 'sea_ice_fraction'],
                       ints=[], strings=['product_valid_time_utc']),
     'chlorophyll_noaa20': dict(measurement='chlorophyll_noaa20', time='ship_time_utc', tags=[],
-                               const={'dataset': 'noaacwN20VIIRSchlaDaily'},
+                               const={'dataset': coastwatch.CHL_DATASET},
                                floats=SHIP + ['chlor_a_mg_m3', 'chlor_a_box_mean_mg_m3', 'chlor_a_box_valid_fraction'],
                                ints=['box_cells'], strings=['product_valid_time_utc']),
     'chlorophyll_copernicus': dict(measurement='chlorophyll_copernicus', time='ship_time_utc', tags=[],
-                                   const={'dataset': 'cmems_obs-oc_glo_bgc-plankton_nrt_l3-multi-4km_P1D'},
+                                   const={'dataset': copernicus.CHL_CMEMS_DATASET},
                                    floats=SHIP + ['chlor_a_mg_m3'], ints=[], strings=['product_valid_time_utc']),
     'currents_sea_level': dict(measurement='currents_sea_level', time='ship_time_utc', tags=[],
-                               const={'dataset': 'cmems_obs-sl_glo_phy-ssh_nrt_allsat-l4-duacs-0.125deg_P1D'},
+                               const={'dataset': copernicus.CURRENTS_DATASET},
                                floats=SHIP + ['adt_m', 'sla_m', 'ugos_m_s', 'vgos_m_s', 'geostrophic_speed_m_s',
                                               'geostrophic_direction_to_deg'], ints=[], strings=['product_valid_time_utc']),
-    'waves': dict(measurement='waves', time='ship_time_utc', tags=[], const={'dataset': 'cmems_mod_glo_wav_anfc_0.083deg_PT3H-i'},
+    'waves': dict(measurement='waves', time='ship_time_utc', tags=[], const={'dataset': copernicus.WAVES_DATASET},
                   floats=SHIP + ['sig_wave_height_m', 'mean_wave_direction_from_deg'], ints=[],
                   strings=['product_valid_time_utc']),
 }
@@ -61,22 +62,22 @@ BGC_QC = ['doxy_qc', 'nitrate_qc', 'ph_qc', 'chla_qc', 'bbp700_qc', 'par_qc']
 PROFILE_GEOMETRY = ['profile_latitude', 'profile_longitude', 'distance_km']
 SPEC.update({
     'argo': dict(measurement='argo_profiles', time='profile_time_utc',
-                 tags=['platform_number', 'platform_type', 'wmo_inst_type', 'data_mode'], const={'dataset': 'ArgoFloats'},
+                 tags=['platform_number', 'platform_type', 'wmo_inst_type', 'data_mode'], const={'dataset': argo.ARGO_CORE_DATASET},
                  floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'], ints=['cycle_number'],
                  strings=['temp_qc', 'psal_qc', 'first_seen_utc']),
     'argo_levels': dict(measurement='argo_levels', time='profile_time_utc', level_pressure='pres_dbar',
-                        tags=['platform_number', 'data_mode'], const={'dataset': 'ArgoFloats'},
+                        tags=['platform_number', 'data_mode'], const={'dataset': argo.ARGO_CORE_DATASET},
                         floats=['pres_dbar', 'temp_degC', 'psal_psu', 'pres_adjusted_dbar', 'temp_adjusted_degC',
                                 'psal_adjusted_psu'], ints=['cycle_number'], strings=ARGO_CORE_QC),
     'argo_bgc': dict(measurement='argo_bgc_profiles', time='profile_time_utc',
-                     tags=['platform_number', 'platform_type', 'wmo_inst_type'], const={'dataset': 'ArgoFloats-synthetic-BGC'},
+                     tags=['platform_number', 'platform_type', 'wmo_inst_type'], const={'dataset': argo.ARGO_BGC_DATASET},
                      floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],
                      strings=['temp_qc', 'psal_qc', 'first_seen_utc'] + BGC_QC),
     'argo_bgc_levels': dict(measurement='argo_bgc_levels', time='profile_time_utc', level_pressure='pres_dbar',
-                            tags=['platform_number'], const={'dataset': 'ArgoFloats-synthetic-BGC'},
+                            tags=['platform_number'], const={'dataset': argo.ARGO_BGC_DATASET},
                             floats=['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],
                             strings=['pres_qc', 'temp_qc', 'psal_qc'] + BGC_QC),
-    'drifters': dict(measurement='drifters', time='obs_time_utc', tags=['platform_code'], const={'dataset': 'OSMC_flattened'},
+    'drifters': dict(measurement='drifters', time='obs_time_utc', tags=['platform_code'], const={'dataset': osmc.OSMC_DATASET},
                      floats=['latitude', 'longitude', 'distance_km', 'obs_age_hours', 'observation_depth_m', 'sst_degC',
                              'slp_hPa', 'ship_latitude', 'ship_longitude'], ints=[], strings=['first_seen_utc', 'country']),
 })

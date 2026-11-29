@@ -87,6 +87,10 @@ The first release.
   that day, so every run then failed in the TIFF reader. A download is now kept only if it starts with a TIFF signature; a web page
   is treated like a missing day (the run tries the day before) and is never written, and a page cached by an earlier version is
   fetched again.
+- Dataset IDs, server addresses, the cache folder default and the voyage pattern were each written out in several places (the
+  InfluxDB dataset tags, `check`'s server list, the configuration defaults), which is how the Arctic sea ice tag and the stale
+  chlorophyll address went wrong. Each is now defined once, in the module that fetches the data, and the others import it; a test
+  fails when a second copy of one of them appears in the package.
 
 ### Known limitations
 

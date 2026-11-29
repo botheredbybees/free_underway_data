@@ -13,14 +13,14 @@ from .errors import NoPosition, NothingToDo
 from .net import Net
 from .position import make_position_reader
 from .sinks import influx as sinflux
+from .sources import argo, bremen, coastwatch, osmc
 from .state import load_state, save_state, state_lock
 from .util import parse_time
 from .voyage import VOYAGE_RE, resolve_voyage
 
-SOURCE_URLS = {
-    "sea_ice": "https://data.seaice.uni-bremen.de/amsr2/", "sst_mur": "https://coastwatch.pfeg.noaa.gov/erddap/",
-    "chlorophyll_noaa20": "https://coastwatch.noaa.gov/erddap/", "argo": "https://erddap.ifremer.fr/erddap/",
-    "argo_bgc": "https://erddap.ifremer.fr/erddap/", "drifters": "https://osmc.noaa.gov/erddap/",
+SOURCE_URLS = {                  # the servers the data comes from: the roots the fetchers use
+    "sea_ice": bremen.BREMEN + "/", "sst_mur": coastwatch.COASTWATCH + "/", "chlorophyll_noaa20": coastwatch.CHL_SERVER + "/",
+    "argo": argo.IFREMER + "/", "argo_bgc": argo.IFREMER + "/", "drifters": osmc.OSMC + "/",
 }
 
 
