@@ -29,7 +29,7 @@ def csv_files(tmp_path):
 # --- (1) a state file that cannot be saved ------------------------------------------------------------------------
 
 @nonroot
-def test_a_state_file_that_cannot_be_saved_is_a_warning_after_the_rows_are_written(tmp_path, monkeypatch, capsys):
+def test_a_state_file_that_cannot_be_saved_exits_1_after_the_rows_are_written(tmp_path, monkeypatch, capsys):
     ro = tmp_path / 'ro'
     ro.mkdir()
     state_file = ro / 'sub' / 'state.json'
@@ -40,21 +40,21 @@ def test_a_state_file_that_cannot_be_saved_is_a_warning_after_the_rows_are_writt
     finally:
         ro.chmod(0o755)
     out = capsys.readouterr().out
-    assert rc == 0 and "Traceback" not in out
-    assert (f"warning: could not save the state file {state_file}: Permission denied; "
+    assert rc == 1 and "Traceback" not in out                  # cron and the health check must see it
+    assert (f"warning: could not save the state file {state_file}: Permission denied; the CSV files were written; "
             "the next run may list Argo profiles and drifters again") in out
     assert len(csv_files(tmp_path)) == 1 and not state_file.exists()      # the rows are already written
 
 
-def test_a_save_that_fails_with_a_full_disk_is_the_same_warning(tmp_path, monkeypatch, capsys):
+def test_a_save_that_fails_with_a_full_disk_is_the_same_warning_and_exit_1(tmp_path, monkeypatch, capsys):
     cfg, _ = setup_run(tmp_path, monkeypatch, tmp_path / 'state.json')
 
     def full(path, state):
         raise OSError(28, 'No space left on device', path)
     monkeypatch.setattr(cli, 'save_state', full)
-    assert cli.main(RUN + ['--config', cfg]) == 0
+    assert cli.main(RUN + ['--config', cfg]) == 1
     out = capsys.readouterr().out
-    assert f"warning: could not save the state file {tmp_path / 'state.json'}: No space left on device; the next run may" in out
+    assert f"warning: could not save the state file {tmp_path / 'state.json'}: No space left on device; the CSV files were written; the next run may" in out
     assert "waves ok: 1 row(s)" in out and len(csv_files(tmp_path)) == 1
 
 
@@ -64,7 +64,15 @@ def test_the_exit_code_is_still_1_when_nothing_worked_and_the_state_could_not_be
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, state_file=str(tmp_path / 'state.json'))
     monkeypatch.setattr(cli, 'save_state', lambda p, s: (_ for _ in ()).throw(PermissionError(13, 'Permission denied', p)))
     assert cli.main(RUN + ['--config', cfg]) == 1
-    assert "warning: could not save the state file" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "warning: could not save the state file" in out and "the CSV files were written" not in out    # nothing was written
+
+
+def test_a_dry_run_never_saves_the_state_so_a_read_only_state_folder_does_not_matter(tmp_path, monkeypatch, capsys):
+    cfg, _ = setup_run(tmp_path, monkeypatch, tmp_path / 'state.json')
+    monkeypatch.setattr(cli, 'save_state', lambda p, s: (_ for _ in ()).throw(AssertionError('saved')))
+    assert cli.main(RUN + ['--config', cfg, '--dry-run']) == 0
+    assert "could not save" not in capsys.readouterr().out
 
 
 # --- (2) one run at a time per state file ---------------------------------------------------------------------------

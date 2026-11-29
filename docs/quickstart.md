@@ -334,8 +334,9 @@ check the voyage name and the `path` of the position file with `check`.
 - Run `check` first. It names the part that is wrong.
 - NetCDF files are written under a temporary name and then renamed, so a reader never sees a half-written file.
 - The state file is saved after the rows are written. If it cannot be saved (a read-only folder, a full disk) the run prints
-  `warning: could not save the state file <path>: <reason>; the next run may list Argo profiles and drifters again` and still
-  ends with the exit code it would have had; fix the folder, or the next run adds the same Argo profiles again.
+  `warning: could not save the state file <path>: <reason>; the CSV files were written; the next run may list Argo profiles and
+  drifters again` and **exits 1**, so cron and the health check see it. The CSV rows are already written; fix the folder, or the
+  next run adds the same Argo profiles again. A `--dry-run` never saves the state and is not affected.
 - A real run takes a lock on `<state_file>.lock` for its whole length, so two runs that share a state file cannot overlap. If a
   run starts while another one is using the same state file it prints `free-underway-data: another run is already using <path>;
   nothing done` and exits 0 (cron may overlap). Two configurations need two `state_file` settings, or they will share one list.

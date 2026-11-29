@@ -56,7 +56,7 @@ The first release.
   files named `asi-AMSR2-*.tif` and `asi-AMSR2-*.tif.part`, so `cache_dir` can be a folder that holds other files.
 - A state file that could not be saved (a read-only home folder, a full disk) gave a traceback after the CSV rows were written, so
   every later run repeated the Argo profiles. The run now prints `warning: could not save the state file <path>: <reason>; ...`
-  and keeps its exit code. A real `run` also takes a lock on `<state_file>.lock`: a run that starts while another uses the same
+  (and, after the second review, exits 1: see below). A real `run` also takes a lock on `<state_file>.lock`: a run that starts while another uses the same
   state file prints `another run is already using <path>; nothing done` and exits 0. `check` reports
   `state file <path>: its folder is writable` or `... is NOT writable` (exit 1).
 - Argo and drifter searches near a pole missed records inside the radius, because the longitude half-width, computed from the
@@ -110,6 +110,9 @@ The first release.
 - A filesystem that cannot lock files (a network mount without a lock daemon: `ENOLCK`, `EOPNOTSUPP`) made every run end with a
   traceback before anything was fetched. Only a busy lock now stops a run; any other lock error prints `warning: could not lock
   <path>.lock (<reason>); runs that overlap could repeat Argo rows` once and the run goes ahead without a lock.
+- A state file that could not be saved printed a warning but the run still exited 0, so cron and the health check never saw it
+  while every later run repeated the Argo profiles. The run now exits 1 (the warning says `the CSV files were written`);
+  `--dry-run` never saves the state and is not affected.
 
 ### Known limitations
 

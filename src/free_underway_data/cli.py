@@ -150,19 +150,23 @@ def _run(a, cfg, names, voyage, now, folder, influx):
         return 1
     if cfg.output["influx"].get("enabled") and influx is None:        # on in the config, but nothing to write with: say so
         results["influx"] = f"skipped: the token variable {_token_name(cfg)} is not set"
+    wrote = any(v.startswith("ok") for k, v in results.items() if k not in ("influx", "netcdf"))
+    state_lost = False
     if not a.dry_run:
         try:
             save_state(cfg.state_file, state)
-        except OSError as e:               # the rows are already written; do not turn that into a traceback
+        except OSError as e:               # the rows are already written; no traceback, but the exit code must show it
+            state_lost = True
             print(f"warning: could not save the state file {cfg.state_file}: {e.strerror or e}; "
-                  "the next run may list Argo profiles and drifters again")
+                  + ("the CSV files were written; " if wrote else "")
+                  + "the next run may list Argo profiles and drifters again")
         if cfg.output["netcdf"]:
             from .sinks import netcdf
             results["netcdf"] = netcdf.build_after_run(cfg, voyage, names, now)
     moved = "".join(f"; warning: {old} redirected to {new}; the data source may have moved" for old, new in net.redirects)
     print(f"free-underway-data {voyage}: " + "; ".join(f"{k} {v}" for k, v in results.items()) + moved
           + f"; downloaded {net.bytes / 1024:.0f} KB (not counting the Copernicus tool)")
-    return 0 if any(v.startswith("ok") for k, v in results.items() if k not in ("influx", "netcdf")) else 1
+    return 0 if wrote and not state_lost else 1
 
 
 def _check(cfg, names, voyage, now):
