@@ -40,7 +40,10 @@ def resolve_voyage(cfg, now, get=None, run=None):
         return now.astimezone(dt.timezone.utc).strftime("%Y%m%d")
     # command: the config file is trusted local input; stdout is checked like any other voyage ID
     run = run or subprocess.run
-    r = run(cfg["run"], shell=True, capture_output=True, text=True, timeout=30)
+    try:
+        r = run(cfg["run"], shell=True, capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("voyage command timed out after 30 s") from None
     if r.returncode != 0:
         raise RuntimeError(f"voyage command exit {r.returncode}")
     return _checked(r.stdout.strip())

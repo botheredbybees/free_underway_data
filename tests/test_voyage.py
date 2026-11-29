@@ -62,3 +62,14 @@ def test_command_voyage_uses_stdout_and_validates_it():
 def test_a_fixed_id_that_is_not_a_voyage_id_is_refused():
     with pytest.raises(RuntimeError, match="not a voyage ID"):
         resolve_voyage({"source": "fixed", "id": "a/b"}, NOW)
+
+
+def test_a_voyage_command_that_takes_longer_than_30_s_is_a_clean_failure_not_a_traceback():
+    import subprocess
+
+    def too_slow(cmd, **kwargs):
+        assert kwargs["timeout"] == 30 and cmd == "sleep 35"
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+    with pytest.raises(RuntimeError, match=r"voyage command timed out after 30 s"):
+        resolve_voyage({"source": "command", "run": "sleep 35"}, NOW, run=too_slow)

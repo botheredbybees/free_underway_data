@@ -78,6 +78,8 @@ The first release.
   of the search box is now the exact one for a circle on a sphere, `asin(sin(radius / R) / cos(latitude))` (before it was
   `radius / (111.2 cos latitude)`, too narrow at 80 and 85 degrees: at 80 S a 500 km drifter search missed about 6 % of the circle).
   Below 70 degrees the query is unchanged.
+- A `voyage.source: command` command that ran longer than 30 seconds ended the job with a traceback. It is now reported as
+  `nothing written: voyage command timed out after 30 s` (exit 1).
 
 ### Known limitations
 
