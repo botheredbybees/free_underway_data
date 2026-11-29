@@ -7,3 +7,6 @@ build/
 out/
 CLAUDE.local.md
 .superpowers/
+
+# internal design notes (names tickets and ship systems): never published
+docs/superpowers/
