@@ -178,6 +178,7 @@ free-underway-data check --config ~/free_underway_data.yaml
 ```
 free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
   voyage folder /data/voyages/MYVOYAGE01: exists
+  state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
   position: -60.1000, 140.2000 at 2026-11-29 06:09Z
   sea_ice: ok
   sst_mur: ok
@@ -190,6 +191,8 @@ free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chloroph
 What the lines mean:
 
 - `voyage folder ...: MISSING (the job never creates it)` means the folder does not exist yet. Make it, or check the voyage name.
+- `state file ...: its folder is NOT writable` means the tool could not remember which Argo profiles and drifter observations it
+  has listed (for example a read-only home folder). The exit code is 1. Point `state_file` at a folder the job's user can write.
 - `position: PROBLEM: newest position in ... is 5.0 h old (limit 3 h)` means the position file is stale. The exit code is 1.
   Fix the source of the position, or raise `max_age_hours` if the ship really logs rarely.
 - `sst_mur: unreachable: ConnectionError` means that server cannot be reached from this computer now.
@@ -325,6 +328,12 @@ check the voyage name and the `path` of the position file with `check`.
 
 - Run `check` first. It names the part that is wrong.
 - NetCDF files are written under a temporary name and then renamed, so a reader never sees a half-written file.
+- The state file is saved after the rows are written. If it cannot be saved (a read-only folder, a full disk) the run prints
+  `warning: could not save the state file <path>: <reason>; the next run may list Argo profiles and drifters again` and still
+  ends with the exit code it would have had; fix the folder, or the next run adds the same Argo profiles again.
+- A real run takes a lock on `<state_file>.lock` for its whole length, so two runs that share a state file cannot overlap. If a
+  run starts while another one is using the same state file it prints `free-underway-data: another run is already using <path>;
+  nothing done` and exits 0 (cron may overlap). Two configurations need two `state_file` settings, or they will share one list.
 - To start a voyage's lists again (Argo and drifters seen), delete the state file named by `state_file` in your configuration (the default is `~/.local/state/free_underway_data/state.json`). The next run lists the
   profiles in range again, which adds repeated rows to the CSV files. The NetCDF builder keeps one copy of a repeated profile or
   observation.

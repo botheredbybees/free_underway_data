@@ -13,7 +13,7 @@ from .errors import NoPosition, NothingToDo
 from .net import Net
 from .position import make_position_reader
 from .sinks import influx as sinflux
-from .state import load_state, save_state
+from .state import load_state, save_state, state_lock
 from .util import parse_time
 from .voyage import VOYAGE_RE, resolve_voyage
 
@@ -121,6 +121,16 @@ def main(argv=None):
     if a.command == "netcdf":
         from .sinks import netcdf
         return netcdf.build_command(cfg, voyage, names, now)
+    if a.dry_run:
+        return _run(a, cfg, names, voyage, now, folder, influx)
+    with state_lock(cfg.state_file) as got:        # cron may start a run while the last one is still going
+        if not got:
+            print(f"free-underway-data: another run is already using {cfg.state_file}; nothing done")
+            return 0
+        return _run(a, cfg, names, voyage, now, folder, influx)
+
+
+def _run(a, cfg, names, voyage, now, folder, influx):
     state, net = load_state(cfg.state_file), Net()
     try:
         results = runner.run(now, voyage, cfg.output["root"], names, state, dry_run=a.dry_run, cache_dir=cfg.cache_dir, net=net,
@@ -135,7 +145,11 @@ def main(argv=None):
     if cfg.output["influx"].get("enabled") and influx is None:        # on in the config, but nothing to write with: say so
         results["influx"] = f"skipped: the token variable {_token_name(cfg)} is not set"
     if not a.dry_run:
-        save_state(cfg.state_file, state)
+        try:
+            save_state(cfg.state_file, state)
+        except OSError as e:               # the rows are already written; do not turn that into a traceback
+            print(f"warning: could not save the state file {cfg.state_file}: {e.strerror or e}; "
+                  "the next run may list Argo profiles and drifters again")
         if cfg.output["netcdf"]:
             from .sinks import netcdf
             results["netcdf"] = netcdf.build_after_run(cfg, voyage, names, now)
@@ -155,6 +169,12 @@ def _check(cfg, names, voyage, now):
         status = 1
     else:
         print(f"  voyage folder {voyage_dir}: exists")
+    state_dir = os.path.dirname(os.path.abspath(cfg.state_file))
+    if runner.unwritable_reason(state_dir):
+        print(f"  state file {cfg.state_file}: its folder is NOT writable")
+        status = 1
+    else:
+        print(f"  state file {cfg.state_file}: its folder is writable")
     try:
         t, lat, lon = make_position_reader(cfg.position)(voyage_dir, now)
         print(f"  position: {lat:.4f}, {lon:.4f} at {t:%Y-%m-%d %H:%M}Z")

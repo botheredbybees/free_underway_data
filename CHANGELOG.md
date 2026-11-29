@@ -54,6 +54,11 @@ The first release.
   `source` ends `(Arctic grid)` is now tagged `asi-AMSR2-n3125-v5.4`.
 - The sea ice cache cleaner deleted every file older than seven days in `cache_dir`, not only its own downloads. It now deletes only
   files named `asi-AMSR2-*.tif` and `asi-AMSR2-*.tif.part`, so `cache_dir` can be a folder that holds other files.
+- A state file that could not be saved (a read-only home folder, a full disk) gave a traceback after the CSV rows were written, so
+  every later run repeated the Argo profiles. The run now prints `warning: could not save the state file <path>: <reason>; ...`
+  and keeps its exit code. A real `run` also takes a lock on `<state_file>.lock`: a run that starts while another uses the same
+  state file prints `another run is already using <path>; nothing done` and exits 0. `check` reports
+  `state file <path>: its folder is writable` or `... is NOT writable` (exit 1).
 
 ### Known limitations
 

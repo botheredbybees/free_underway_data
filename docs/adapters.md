@@ -247,7 +247,7 @@ cache_dir: ./cache
 | `accounts.env_file` | none | a file of `NAME=value` lines for the Copernicus Marine account and the InfluxDB token. Never printed. A variable already set in the environment wins |
 | `metadata` | empty | `institution`, `creator_name`, `platform`: written into the NetCDF global attributes |
 | `skip_voyages` | `[]` | voyage IDs to ignore |
-| `state_file` | `~/.local/state/free_underway_data/state.json` | which Argo profiles and drifter observations have been listed already |
+| `state_file` | `~/.local/state/free_underway_data/state.json` | which Argo profiles and drifter observations have been listed already. Every configuration that runs on one computer needs its own file; a run locks `<state_file>.lock` while it works |
 | `cache_dir` | `~/.cache/free_underway_data` | downloaded sea ice files (deleted after 7 days). The folder may be shared with other files: only the files the tool downloaded (`asi-AMSR2-*.tif` and their `.part` temporaries) are ever deleted |
 
 An unknown key or a wrong value is reported all at once, and the command ends with exit code 2 and writes nothing. Run

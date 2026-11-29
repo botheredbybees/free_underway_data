@@ -79,9 +79,10 @@ All the keys, with a full configuration for four kinds of ship, are in [the adap
    | A separate computer | Nothing else is disturbed | The position must be reachable over the network (`erddap`, `influx`, or a shared folder); the voyage folder must be mounted there, and writable |
 
    Run the tool from **one** computer for a voyage. Two computers writing the same voyage folder would each add their own rows, so every row would be there twice.
-   Two scheduled runs on one computer should not overlap either: put `flock -n /tmp/free_underway_data.lock` in front of the command
-   in `~/run_free_underway_data.sh` if a run could ever last longer than the gap between runs (`flock` was tested: a second copy
-   started while the first ran was skipped).
+   Two scheduled runs on one computer cannot overlap: a real run takes a lock on `<state_file>.lock`, and a run that starts while
+   another is using the same state file prints `another run is already using <state file>; nothing done` and exits 0. Give two
+   configurations (for example two jobs with different products) two different `state_file` settings, or they share one list of
+   profiles already seen. `flock -n` in front of the command in `~/run_free_underway_data.sh` still works and is not needed.
 
 3. **Proxy and internet.** The tool reaches several public servers (see `docs/products.md`). If the ship's internet goes through
    a proxy, set it for the job. In `~/run_free_underway_data.sh`, above the `out=` line, add the two lines your IT staff gave you:
