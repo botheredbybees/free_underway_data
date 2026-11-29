@@ -97,3 +97,21 @@ def test_build_command_prints_the_warning_and_returns_zero(tmp_path, capsys):
     assert netcdf.build_command(make_cfg(tmp_path), "V1", ["waves"], NOW) == 0
     out = capsys.readouterr().out
     assert "warning: waves_V1.nc: sig_wave_height: 3 value(s) outside [0.0, 40.0]" in out
+
+
+def test_what_each_reader_does_with_a_value_outside_the_valid_range(tmp_path):
+    """The documents (products.md, merge-cookbook.md) say exactly this: stored unchanged, hidden by readers that honour the range."""
+    path = waves_file(tmp_path)                                  # sig_wave_height holds 55.5, above valid_max 40
+    with netCDF4.Dataset(path) as ds:                            # netCDF4-python honours valid_min/valid_max by default
+        assert np.ma.is_masked(ds["sig_wave_height"][0])
+        assert ds["sig_wave_height"][1] == 0.5
+    with netCDF4.Dataset(path) as ds:
+        ds.set_auto_mask(False)                                  # the documented one-liner to read it raw
+        assert ds["sig_wave_height"][0] == 55.5
+    import pytest
+    xr = pytest.importorskip("xarray")
+    with xr.open_dataset(path) as x:                             # xarray does not apply valid_min/valid_max
+        assert x["sig_wave_height"].values[0] == 55.5
+        assert x.to_dataframe()["sig_wave_height"].iloc[0] == 55.5
+    with xr.open_dataset(path, mask_and_scale=False) as x:
+        assert x["sig_wave_height"].values[0] == 55.5

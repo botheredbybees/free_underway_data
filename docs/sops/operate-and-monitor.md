@@ -63,7 +63,7 @@ Read it from left to right:
 | `waves error: <why>` | The product failed; the reason follows. The other products still ran |
 | `[ ... ]` after `ok: N row(s)` | A note, for example a new Argo float type, or `3 observation(s) dropped: position jumps away from the drifter's own track` |
 | `influx ok: 2013 point(s)` / `influx error: ...` / `influx skipped: the token variable INFLUX_TOKEN is not set` | The InfluxDB write, only if InfluxDB output is on. `skipped` means the token variable is empty or not set, so nothing was sent (the CSV files are written); `check` says the same |
-| `netcdf ok: 4 file(s)` / `netcdf error: ...` / `warning: N variable(s) have values outside their valid range` / `warning: N malformed CSV row(s) skipped` | The NetCDF build, only if `output.netcdf: true`. The warnings are information: see [Troubleshoot](troubleshoot.md). The second one means a CSV line with the wrong number of fields (usually cut off by a power cut) was left out: [Recover and rebuild](recover-and-rebuild.md), Case 4 |
+| `netcdf ok: 4 file(s)` / `netcdf error: ...` / `warning: N variable(s) have values outside their valid range` / `warning: N malformed CSV row(s) skipped` | The NetCDF build, only if `output.netcdf: true`. The warnings are information (the value is in the file, though some readers hide it): see [Troubleshoot](troubleshoot.md). The second one means a CSV line with the wrong number of fields (usually cut off by a power cut) was left out: [Recover and rebuild](recover-and-rebuild.md), Case 4 |
 | `downloaded 10 KB` | What this run downloaded (not counting the Copernicus tool) |
 
 The tool's other messages start with `free-underway-data:` and have no product list: `nothing to do yet: ...` (exit 0),

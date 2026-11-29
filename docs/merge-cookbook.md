@@ -161,6 +161,8 @@ times = pd.date_range("2026-11-29 00:00", "2026-11-29 08:00", freq="min")
 matched = ds[["sst", "product_age_days"]].reindex(time=times, method="nearest", tolerance=pd.Timedelta("2h"))
 ```
 
+xarray shows every stored value, including one outside the file's `valid_min`/`valid_max`; `netCDF4.Dataset` hides such a value unless you call `set_auto_mask(False)` (see "NetCDF files" in [products](products.md)).
+
 `method="nearest"` looks both ways in time. That is fine for a quick look. For a table that you publish, prefer the
 `backward` rule of the pandas example above, so no row is given a value that was sampled after it.
 

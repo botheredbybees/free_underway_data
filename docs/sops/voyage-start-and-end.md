@@ -125,7 +125,7 @@ Choose how the voyage ID changes on your ship:
    ```
 
    If the configuration names a different voyage than the one that ended, add `--voyage MYVOYAGE01`. Any `warning:` lines say a value is outside
-   the range the file declares for it; see [Troubleshoot](troubleshoot.md).
+   the range the file declares for it (it is stored unchanged, but a reader that honours the range, such as `netCDF4`, shows it as missing); see [Troubleshoot](troubleshoot.md).
 
 10. If you use InfluxDB output, send the files' rows to the bucket once more, so the bucket holds everything. It is safe to repeat:
     a point with the same time and tags is overwritten by identical values.

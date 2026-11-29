@@ -262,7 +262,7 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
 5. NetCDF. Add what the product's file holds to `src/free_underway_data/sinks/nc_specs.py`: the title, the CSV column with the valid
    time, and one line per variable: `(csv column, variable name, type, units, long_name, standard_name or None, valid_min,
    valid_max)`. Choose the `standard_name` from the CF table (<https://cfconventions.org/standard-names.html>), or `None` when no name fits.
-   The valid range is a sanity bound written as an attribute; no value is ever dropped for being outside it. Then add the product to the
+   The valid range is a sanity bound written as an attribute. No value is removed from the file for being outside it, but a NetCDF reader that follows the valid-range rule (netCDF4-python does) shows such a value as missing, and `warn_out_of_range` reports it (see "NetCDF files" in `docs/products.md`), so choose a bound that real data cannot cross. Then add the product to the
    `COLUMNS` table of the CF-checker test, which runs `cfchecks` on a file built from your columns. A product with no description here
    gets no NetCDF file (a run says `netcdf ok: 0 file(s)` for it); `tests/test_registration.py::test_every_product_has_a_netcdf_description`
    fails with `sinks/nc_specs.py TRAJECTORY_SPECS has no entry (and not a profile or drifter product): ['sst_demo']`.

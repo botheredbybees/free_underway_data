@@ -376,9 +376,25 @@ ACDD-1.3 global attributes (`title`, `summary`, `institution`, `creator_name`, `
 `history`, `time_coverage_start`, `time_coverage_end`, `geospatial_*`, `featureType`). The summary says that these are not ship measurements.
 
 Every variable has `units` and `long_name`. Empty CSV fields become the fill value (NaN for numbers, -1 for flags and integer
-identifiers). Times are `seconds since 1970-01-01T00:00:00Z`. `valid_min` and `valid_max` are physical sanity bounds written as
-attributes only: **no value is ever clipped or dropped**. After building a file the `netcdf` command prints a `warning:` line for each variable
-that holds values outside its bounds (values flagged 3 or 4 are not counted).
+identifiers). Times are `seconds since 1970-01-01T00:00:00Z`.
+
+**Valid ranges: the values are stored unchanged, but some readers hide them.** `valid_min` and `valid_max` are physical sanity
+bounds written as attributes. Nothing is clipped, replaced or removed: a value outside the bounds is in the file exactly as it is in
+the CSV file, and the CSV files always hold it. But the NetCDF convention says a value outside `valid_min`/`valid_max` is not valid,
+and a reader that follows it shows the value as missing. After building a file the `netcdf` command prints a `warning:` line for each
+variable that holds values outside its bounds (values flagged 3 or 4 are not counted), so you can see that this has happened.
+What the readers do with a value outside the range (tested with netCDF4 1.7.5 and xarray 2026.9.0 on a file the tool built, and pinned by
+`tests/test_netcdf_ranges.py`):
+
+| Reader | A value outside the range | To read it as stored |
+|---|---|---|
+| `netCDF4.Dataset(path)` | shown as missing (a masked value, `--`) | `ds.set_auto_mask(False)` straight after opening, or `ds["name"].set_auto_mask(False)` for one variable |
+| `xarray.open_dataset(path)` | shown as stored (xarray does not apply the range) | nothing to do (`mask_and_scale=False` gives the same values) |
+| pandas, through `xarray.open_dataset(path).to_dataframe()` | shown as stored | nothing to do |
+| `ncdump` | shown as stored | nothing to do |
+
+Other readers (R, MATLAB, Panoply and so on) were not tested here; if yours follows the valid-range rule it will hide such values the
+way `netCDF4` does, so look for its option to turn masking off.
 
 The files are checked with the CF checker in the tests (no errors, no warnings).
 

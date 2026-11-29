@@ -97,6 +97,13 @@ The first release.
 
 ### Known limitations
 
+- The NetCDF files carry `valid_min` and `valid_max` on most variables. The values themselves are stored exactly as in the CSV files
+  (nothing is clipped or dropped, and the `netcdf` command prints a `warning:` for each variable that holds one outside its range),
+  but a reader that follows the NetCDF valid-range rule shows such a value as missing: `netCDF4.Dataset` does (call
+  `set_auto_mask(False)` to read it as stored), `xarray.open_dataset`, pandas through `to_dataframe()` and `ncdump` do not.
+  Tested with netCDF4 1.7.5 and xarray 2026.9.0; other readers were not tested. Real data can cross a bound: `ice_edge_distance` is
+  limited to -5000 to 5000 km, and for a ship at 0 N, 10 E the distance to the ice edge of the Antarctic file of 28 November 2026
+  is 6130 km.
 - The four Copernicus Marine products have not been run end to end against the real Copernicus Marine service from this
   repository. They are tested against recorded and stubbed data only, and the weekly smoke test covers them only when the two
   account variables are set as repository secrets.
