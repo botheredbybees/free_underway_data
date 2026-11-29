@@ -125,8 +125,218 @@ def build_trajectory(path, voyage, product, rows, meta):
     return path
 
 
+QC_FLAG_MEANINGS = "not_checked good probably_good probably_bad bad changed not_used not_used estimated missing"
+
+
+def char_array(ds, name, texts, dim, **attrs):
+    """One string per element of `dim`, stored as fixed-width characters (never NetCDF-4 variable-length strings)."""
+    import netCDF4
+    data = [(t or "").strip().encode("utf-8") for t in texts]
+    width = max([len(b) for b in data] + [1])
+    ds.createDimension(f"{name}_strlen", width)
+    v = ds.createVariable(name, "S1", (dim, f"{name}_strlen"))
+    v[:] = netCDF4.stringtochar(np.array(data, dtype=f"S{width}"))
+    for k, val in attrs.items():
+        setattr(v, k, val)
+    return v
+
+
+def int_or_none(text):
+    try:
+        return int((text or "").strip())
+    except ValueError:
+        return None
+
+
+def int_array(ds, name, texts, dim, long_name):
+    """Integers from text; -1 (the fill value) where the text is not an integer."""
+    v = ds.createVariable(name, "i4", (dim,), fill_value=-1)
+    v[:] = np.array([-1 if (i := int_or_none(t)) is None else i for t in texts], dtype="i4")
+    v.long_name = long_name
+    return v
+
+
+def qc_value(text):
+    """A CSV flag character as a byte; blank (or anything that is not a digit) is the fill value -1."""
+    text = (text or "").strip()
+    return int(text) if len(text) == 1 and text.isdigit() else -1
+
+
+def qc_variable(ds, name, texts, dim, long_name):
+    v = ds.createVariable(name, "i1", (dim,), fill_value=-1)
+    if len(texts):
+        v[:] = np.array([qc_value(t) for t in texts], dtype="i1")
+    v.long_name = long_name
+    v.flag_values = np.arange(10, dtype="i1")
+    v.flag_meanings = QC_FLAG_MEANINGS
+    return v
+
+
+def float_variable(ds, name, values, dim, units, long_name, std=None, vmin=None, vmax=None):
+    v = ds.createVariable(name, "f8", (dim,), fill_value=math.nan)
+    if len(values):
+        v[:] = values
+    set_var_attrs(v, units, long_name, std, vmin, vmax)
+    return v
+
+
+def time_variable(ds, name, values, dim, long_name, axis=None):
+    v = ds.createVariable(name, "f8", (dim,), fill_value=math.nan)
+    v[:] = values
+    v.long_name, v.units, v.calendar = long_name, TIME_UNITS, "standard"
+    if axis:
+        v.standard_name, v.axis = "time", axis
+    return v
+
+
+def position_variables(ds, dim, lats, lons, what):
+    for name, vals, std, units, axis in (("latitude", lats, "latitude", "degrees_north", "Y"), ("longitude", lons, "longitude", "degrees_east", "X")):
+        v = float_variable(ds, name, vals, dim, units, f"{what} {name}", std)
+        v.axis = axis
+
+
+def sort_key(text):
+    """Integers in numeric order (cycle 9 before cycle 10), anything else after them as text."""
+    i = int_or_none(text)
+    return (0, i, "") if i is not None else (1, 0, (text or "").strip())
+
+
+def profile_key(r):
+    return (r["platform_number"].strip(), r["cycle_number"].strip())
+
+
+def ragged_groups(profile_rows, level_rows):
+    """Profiles ordered by (time, platform, cycle) with their level rows, CSV order kept inside a profile.
+
+    One profile row per (platform, cycle): the first. Of the level rows of a profile, exact repeats (the same in every
+    column) are dropped, first kept: a lost state file makes the CSVs list a profile twice. Level rows whose profile has
+    no row are left out; the count is returned with the groups."""
+    first = {}
+    for r in profile_rows:
+        first.setdefault(profile_key(r), r)
+    by, seen, orphans = {}, set(), 0
+    for r in level_rows:
+        k = profile_key(r)
+        if k not in first:
+            orphans += 1
+            continue
+        ident = (k, tuple(sorted(r.items())))
+        if ident in seen:
+            continue
+        seen.add(ident)
+        by.setdefault(k, []).append(r)
+    profiles = sorted(first.values(), key=lambda r: (r["profile_time_utc"].strip(), sort_key(r["platform_number"]), sort_key(r["cycle_number"])))
+    return [(p, by.get(profile_key(p), [])) for p in profiles], orphans
+
+
+def build_profiles(path, voyage, family, profile_rows, level_rows, meta):
+    """Argo profiles as a CF contiguous ragged array: dimension profile, and obs holding every level in profile order."""
+    import netCDF4
+    groups, orphans = ragged_groups(profile_rows, level_rows)
+    profiles = [p for p, _ in groups]
+    levels = [lv for _, lvs in groups for lv in lvs]
+    specs = nc_specs.PROFILE_LEVEL_VARS[family]
+    times = [to_seconds(p["profile_time_utc"]) for p in profiles]
+    lats = [to_float(p["profile_latitude"]) for p in profiles]
+    lons = [to_float(p["profile_longitude"]) for p in profiles]
+    tmp = path + ".tmp"
+    with netCDF4.Dataset(tmp, "w", format="NETCDF4") as ds:
+        ds.createDimension("profile", len(profiles))
+        ds.createDimension("obs", len(levels) or None)       # a size of 0 would mean unlimited to the library; None is the same and honest
+        char_array(ds, "profile_id", [f"{k[0]}:{k[1]}" for k in map(profile_key, profiles)], "profile",
+                   cf_role="profile_id", long_name="profile identifier, platform_number:cycle_number")
+        time_variable(ds, "time", times, "profile", "time of the profile (UTC)", axis="T")
+        position_variables(ds, "profile", lats, lons, "profile")
+        rs = ds.createVariable("row_size", "i4", ("profile",))
+        rs[:] = np.array([len(lvs) for _, lvs in groups], dtype="i4")
+        rs.long_name, rs.sample_dimension = "number of levels in the profile", "obs"
+        int_array(ds, "platform_number", [p["platform_number"] for p in profiles], "profile", "float WMO number")
+        int_array(ds, "cycle_number", [p["cycle_number"] for p in profiles], "profile", "profile cycle number")
+        for col, name, units, long_name in nc_specs.PROFILE_FLOAT_VARS:
+            float_variable(ds, name, [to_float(p.get(col)) for p in profiles], "profile", units, long_name)
+        for col, name, long_name in nc_specs.PROFILE_TIME_VARS:
+            time_variable(ds, name, [to_seconds(p.get(col)) for p in profiles], "profile", long_name)
+        for col, name, long_name in nc_specs.PROFILE_TEXT_VARS:
+            if col in profiles[0]:
+                char_array(ds, name, [p.get(col) for p in profiles], "profile", long_name=long_name)
+        for col, name, dtype, units, long_name, std, vmin, vmax, qc in specs:       # the shallowest sample, from the profile row
+            if col in profiles[0]:
+                float_variable(ds, f"shallowest_{name}", [to_float(p.get(col)) for p in profiles], "profile", units, f"shallowest {long_name}", None, vmin, vmax)
+                if qc and qc in profiles[0]:
+                    qc_variable(ds, f"shallowest_{qc}", [p.get(qc) for p in profiles], "profile", f"quality flag of the shallowest {long_name}")
+        for col, name, dtype, units, long_name, std, vmin, vmax, qc in specs:
+            v = float_variable(ds, name, [to_float(lv.get(col)) for lv in levels], "obs", units, long_name, std, vmin, vmax)
+            if name == "pres":
+                v.axis, v.coordinates = "Z", "time latitude longitude"
+            else:
+                v.coordinates = "time latitude longitude pres"
+            if qc:
+                qc_variable(ds, qc, [lv.get(qc) for lv in levels], "obs", f"quality flag of {long_name} (Argo flag scale)")
+                v.ancillary_variables = qc
+        global_attributes(ds, meta, voyage, nc_specs.PROFILE_TITLES[family], times, lats, lons, "profile")
+        if orphans:
+            ds.comment = f"{orphans} level rows had no profile row and were left out"
+    os.replace(tmp, path)
+    return path
+
+
+def build_drifters(path, voyage, rows, meta):
+    """Drifter observations as a CF contiguous ragged array: dimension trajectory (one per buoy), obs in buoy then time order."""
+    import netCDF4
+    seen, kept = set(), []
+    for r in rows:                      # the same observation twice (a lost state file) counts once; a differing value is kept
+        ident = tuple(r.get(c, "") for c in ("platform_code", "obs_time_utc", "latitude", "longitude", "observation_depth_m", "sst_degC", "slp_hPa"))
+        if ident not in seen:
+            seen.add(ident)
+            kept.append(r)
+    by = {}
+    for r in kept:
+        by.setdefault(r["platform_code"].strip(), []).append(r)
+    codes = sorted(by)
+    obs = []
+    for c in codes:
+        obs.extend(sorted(by[c], key=lambda r: to_seconds(r["obs_time_utc"])))       # sorted() is stable: ties keep CSV order
+    times = [to_seconds(r["obs_time_utc"]) for r in obs]
+    lats = [to_float(r["latitude"]) for r in obs]
+    lons = [to_float(r["longitude"]) for r in obs]
+    tmp = path + ".tmp"
+    with netCDF4.Dataset(tmp, "w", format="NETCDF4") as ds:
+        ds.createDimension("trajectory", len(codes))
+        ds.createDimension("obs", len(obs))
+        char_array(ds, "trajectory_id", codes, "trajectory", cf_role="trajectory_id", long_name="drifter platform code")
+        char_array(ds, "country", [by[c][0].get("country") for c in codes], "trajectory", long_name="country of the drifter")
+        rs = ds.createVariable("row_size", "i4", ("trajectory",))
+        rs[:] = np.array([len(by[c]) for c in codes], dtype="i4")
+        rs.long_name, rs.sample_dimension = "number of observations of the drifter", "obs"
+        time_variable(ds, "time", times, "obs", "time of the observation (UTC)", axis="T")
+        position_variables(ds, "obs", lats, lons, "drifter")
+        for col, name, long_name in nc_specs.DRIFTER_TIME_VARS:
+            time_variable(ds, name, [to_seconds(r.get(col)) for r in obs], "obs", long_name)
+        for col, name, units, long_name, std, vmin, vmax in nc_specs.DRIFTER_VARS:
+            v = float_variable(ds, name, [to_float(r.get(col)) for r in obs], "obs", units, long_name, std, vmin, vmax)
+            if name in ("sst", "slp", "distance_from_ship_km", "observation_depth"):
+                v.coordinates = "time latitude longitude"
+        char_array(ds, "source", [r.get("source") for r in obs], "obs", long_name="data source")
+        global_attributes(ds, meta, voyage, nc_specs.TITLE_DRIFTERS, times, lats, lons, "trajectory")
+    os.replace(tmp, path)
+    return path
+
+
 def build_other(folder, voyage, product, meta, outdir):
-    """Argo and drifters: added in a later task."""
+    """Argo (core, biogeochemical) and drifters; None when there is no profile or buoy row yet."""
+    if product in nc_specs.PROFILE_LEVEL_VARS:
+        profile_rows = read_family(folder, product)
+        if not profile_rows:
+            return None
+        level_rows = read_family(folder, product + "_levels")
+        os.makedirs(outdir, exist_ok=True)
+        return build_profiles(os.path.join(outdir, f"{product}_{voyage}.nc"), voyage, product, profile_rows, level_rows, meta)
+    if product == "drifters":
+        rows = read_family(folder, product)
+        if not rows:
+            return None
+        os.makedirs(outdir, exist_ok=True)
+        return build_drifters(os.path.join(outdir, f"drifters_{voyage}.nc"), voyage, rows, meta)
     return None
 
 

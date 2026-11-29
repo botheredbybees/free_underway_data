@@ -103,3 +103,19 @@ def test_two_rows_sharing_a_ship_time_are_kept_and_the_file_passes(tmp_path):
         assert ds["time"][0] == ds["time"][1]
     text = subprocess.run([exe, "-v", "1.8", out], capture_output=True, text=True).stdout
     assert "ERRORS detected: 0" in text and "WARNINGS given: 0" in text, text
+
+
+@pytest.mark.parametrize("product", ["argo", "argo_bgc", "drifters"])
+def test_cf_checker_on_argo_and_drifter_files(tmp_path, product):
+    """Core Argo with a profile that has no levels, biogeochemical Argo, and drifters: 0 errors and 0 warnings."""
+    from test_netcdf_profiles import write_bgc, write_core, write_drifters
+    exe = checker()
+    folder = tmp_path / "satellite_and_argo_data"
+    {"argo": lambda f: write_core(f, with_empty=True, orphans=1), "argo_bgc": write_bgc, "drifters": write_drifters}[product](folder)
+    out = netcdf.build_product(str(folder), "TEST01", product, {"institution": "I", "creator_name": "C", "platform": "P"})
+    text = subprocess.run([exe, "-v", "1.8", out], capture_output=True, text=True)
+    text = text.stdout + text.stderr
+    errors = re.search(r"ERRORS detected:\s*(\d+)", text)
+    warnings = re.search(r"WARNINGS given:\s*(\d+)", text)
+    assert errors and warnings, f"no summary in the checker output:\n{text[-2000:]}"
+    assert (int(errors.group(1)), int(warnings.group(1))) == (0, 0), text

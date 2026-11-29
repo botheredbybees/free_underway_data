@@ -78,3 +78,66 @@ TRAJECTORY_SPECS = {
         ],
     },
 }
+
+
+# --- Argo profiles and drifters ---------------------------------------------------------------------------------------
+# PROFILE_LEVEL_VARS: the per-level variables, as
+# (csv_column, variable, dtype, units, long_name, standard_name or None, valid_min, valid_max, qc_csv_column or None).
+# The QC variable is named like its CSV column. Values are written as the CSV gives them (never clipped or rounded).
+# A standard_name the CF checker rejects is left out, with a comment, and never replaced by a guess.
+PRES = ("pres_dbar", "pres", "f8", "dbar", "sea water pressure", "sea_water_pressure", 0, 12000, "pres_qc")
+TEMP = ("temp_degC", "temp", "f8", "degree_Celsius", "sea water temperature", "sea_water_temperature", -2.5, 40, "temp_qc")
+PSAL = ("psal_psu", "psal", "f8", "1", "sea water practical salinity", "sea_water_practical_salinity", 0, 50, "psal_qc")
+CORE_ADJUSTED = [
+    ("pres_adjusted_dbar", "pres_adjusted", "f8", "dbar", "sea water pressure, adjusted", "sea_water_pressure", 0, 12000, "pres_adjusted_qc"),
+    ("temp_adjusted_degC", "temp_adjusted", "f8", "degree_Celsius", "sea water temperature, adjusted", "sea_water_temperature", -2.5, 40, "temp_adjusted_qc"),
+    ("psal_adjusted_psu", "psal_adjusted", "f8", "1", "sea water practical salinity, adjusted", "sea_water_practical_salinity", 0, 50, "psal_adjusted_qc"),
+]
+PROFILE_LEVEL_VARS = {
+    "argo": [PRES, TEMP, PSAL] + CORE_ADJUSTED,
+    "argo_bgc": [
+        PRES, TEMP, PSAL,
+        ("doxy_umol_kg", "doxy", "f8", "umol kg-1", "dissolved oxygen", "moles_of_oxygen_per_unit_mass_in_sea_water", 0, 600, "doxy_qc"),
+        ("nitrate_umol_kg", "nitrate", "f8", "umol kg-1", "nitrate", "moles_of_nitrate_per_unit_mass_in_sea_water", 0, 80, "nitrate_qc"),
+        ("ph_total", "ph_total", "f8", "1", "pH on the total scale", "sea_water_ph_reported_on_total_scale", 7, 8.5, "ph_qc"),
+        ("chla_mg_m3", "chla", "f8", "mg m-3", "chlorophyll-a concentration", CHL_NAME_A, 0, 50, "chla_qc"),
+        ("bbp700_per_m", "bbp700", "f8", "m-1", "particle backscattering at 700 nm", None, 0, 0.1, "bbp700_qc"),
+        ("downwelling_par_umol_quanta_m2_s", "downwelling_par", "f8", "umol m-2 s-1", "downwelling photosynthetically available radiation, micromoles of quanta",
+         None, 0, 5000, "par_qc"),
+    ],
+}
+PROFILE_TITLES = {"argo": "Argo float profiles (core) near the ship", "argo_bgc": "Argo biogeochemical float profiles near the ship"}
+
+# Per-profile variables from the profile CSV: (csv_column, variable, units, long_name). None of them is a coordinate.
+PROFILE_FLOAT_VARS = [
+    ("profile_age_days", "profile_age_days", "days", "age of the profile when the ship first saw it"),
+    ("distance_km", "distance_from_ship_km", "km", "distance from the ship to the profile when first seen"),
+    ("ship_latitude", "ship_latitude", "degrees_north", "ship latitude when the profile was first seen"),
+    ("ship_longitude", "ship_longitude", "degrees_east", "ship longitude when the profile was first seen"),
+]
+PROFILE_TIME_VARS = [
+    ("first_seen_utc", "first_seen_time", "time the profile was first seen (UTC)"),
+    ("ship_time_utc", "ship_time", "time of the ship position (UTC)"),
+]
+PROFILE_TEXT_VARS = [
+    ("platform_type", "platform_type", "float model"),
+    ("wmo_inst_type", "wmo_inst_type", "WMO instrument type code"),
+    ("data_mode", "data_mode", "Argo data mode (R real time, A adjusted, D delayed mode)"),
+    ("source", "source", "data source"),
+]
+
+TITLE_DRIFTERS = "Surface drifting buoys (NOAA OSMC) near the ship"
+# Per-observation variables of the drifter file: (csv_column, variable, units, long_name, standard_name or None, valid_min, valid_max).
+DRIFTER_VARS = [
+    ("sst_degC", "sst", "degree_Celsius", "sea surface temperature", "sea_water_temperature", -2.5, 40),
+    ("slp_hPa", "slp", "hPa", "sea level pressure", "air_pressure_at_mean_sea_level", 850, 1100),
+    ("distance_km", "distance_from_ship_km", "km", "distance from the ship when first seen", None, None, None),
+    ("observation_depth_m", "observation_depth", "m", "depth of the temperature observation", None, None, None),
+    ("obs_age_hours", "obs_age", "hours", "age of the observation when first seen", None, None, None),
+    ("ship_latitude", "ship_latitude", "degrees_north", "ship latitude when the observation was first seen", None, None, None),
+    ("ship_longitude", "ship_longitude", "degrees_east", "ship longitude when the observation was first seen", None, None, None),
+]
+DRIFTER_TIME_VARS = [
+    ("first_seen_utc", "first_seen_time", "time the observation was first seen (UTC)"),
+    ("ship_time_utc", "ship_time", "time of the ship position (UTC)"),
+]
