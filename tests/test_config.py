@@ -119,3 +119,11 @@ def test_a_boolean_is_not_a_number_of_kilometres():
 def test_switches_must_be_true_or_false():
     with pytest.raises(ConfigError, match="output.netcdf"):
         load_config(minimal(output={"root": "/x", "netcdf": "sometimes"}))
+
+
+def test_enabled_influx_output_needs_a_url_and_an_org():
+    with pytest.raises(ConfigError) as e:
+        load_config(minimal(output={"root": "/x", "influx": {"enabled": True}}))
+    assert "output.influx.url" in str(e.value) and "output.influx.org" in str(e.value)
+    load_config(minimal(output={"root": "/x", "influx": {"enabled": True, "url": "http://i:8086", "org": "O"}}))
+    load_config(minimal(output={"root": "/x", "influx": {"enabled": False}}))

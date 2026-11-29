@@ -129,6 +129,8 @@ def load_config(source):
         if kind in ("csv", "erddap") and isinstance(position.get("columns"), dict):
             _need(position["columns"], "position.columns", ["time", "latitude", "longitude"], errors)
     _need(output, "output", ["root"], errors)
+    if isinstance(output["influx"], dict) and output["influx"].get("enabled"):
+        _need(output["influx"], "output.influx", ["url", "org"], errors)
     products = _products(raw.get("products"), errors)
     if errors:
         raise ConfigError("\n".join("- " + e for e in errors))
