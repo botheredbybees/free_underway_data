@@ -27,7 +27,7 @@ This page is a guide, not legal advice.
 **Do not publish a product made from these files (a data set, a figure in a paper, a web page) until you have checked each source's terms.**
 The checks are short. The attribution lines are given below so that you can copy them.
 
-The `README.txt` that the job writes in each voyage's output folder carries a short attribution paragraph too. It is not a
+The `README.txt` that the job writes in each voyage's output folder carries a short attribution paragraph too, for the products that were switched on when the file was written (it is written once: if you switch on another product later, delete `README.txt` and the next run writes a new one). It is not a
 substitute for reading the terms.
 
 ## Where each product comes from

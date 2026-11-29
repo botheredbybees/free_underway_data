@@ -56,3 +56,46 @@ def test_every_product_has_a_readme_paragraph():
 def test_every_product_has_a_file_layout():
     assert set(registry.PRODUCTS) <= set(registry.FILES)
     assert {'argo_levels', 'argo_bgc_levels'} <= set(registry.FILES)
+
+
+# --- the attribution in README.txt follows the enabled products (final review M3) ---------------------------------------------
+def attribution(products):
+    text = readme_text(products, influx_enabled=False)
+    return text[text.index("Attribution:"):]
+
+
+def test_every_product_has_an_attribution():
+    from free_underway_data.config import PRODUCT_NAMES
+    from free_underway_data.registry import ATTRIBUTION
+    assert set(ATTRIBUTION) == set(PRODUCT_NAMES)
+
+
+def test_a_free_products_only_config_does_not_credit_copernicus():
+    text = attribution(["sst_mur", "chlorophyll_noaa20", "argo"])
+    assert "Copernicus" not in text and "Bremen" not in text and "OSMC" not in text
+    assert "MUR" in text and "VIIRS" in text and "Argo Program" in text
+
+
+def test_copernicus_is_credited_only_when_a_copernicus_product_is_on():
+    for name in ("waves", "sst_ostia", "currents_sea_level", "chlorophyll_copernicus"):
+        text = attribution([name])
+        assert "E.U. Copernicus Marine Service Information" in text, name
+        assert "Argo" not in text and "OSMC" not in text and "NOAA CoastWatch" not in text, name
+    assert text.count("E.U. Copernicus Marine Service Information") == 1
+    assert attribution(["waves", "sst_ostia"]).count("E.U. Copernicus Marine Service Information") == 1       # once, not per product
+
+
+def test_each_source_is_credited_only_with_its_own_product():
+    assert "University of Bremen" in attribution(["sea_ice"]) and "Argo" not in attribution(["sea_ice"])
+    assert "OSMC" in attribution(["drifters"]) and "University of Bremen" not in attribution(["drifters"])
+    assert "Argo" in attribution(["argo_bgc"]) and "OSMC" not in attribution(["argo_bgc"])
+    assert "VIIRS" not in attribution(["sst_mur"]) and "MUR" not in attribution(["chlorophyll_noaa20"])
+    assert attribution(["argo", "argo_bgc"]).count("Argo Program") == 1
+
+
+def test_all_products_are_credited_and_the_terms_reminder_is_always_there():
+    from free_underway_data.config import PRODUCT_NAMES
+    text = attribution(list(PRODUCT_NAMES))
+    for phrase in ("Copernicus", "Bremen", "MUR", "VIIRS", "Argo", "OSMC"):
+        assert phrase in text, phrase
+    assert "terms of use" in attribution(["waves"]) and "terms of use" in text

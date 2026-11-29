@@ -1,3 +1,5 @@
+import textwrap
+
 from .sources import argo, bremen, coastwatch, copernicus, osmc
 from .config import PRODUCT_NAMES
 
@@ -88,11 +90,33 @@ ARGO_FLAGS = """  Argo quality flags: 0 not checked, 1 good, 2 probably good, 3 
 
 README_INFLUX = "If InfluxDB output is enabled the same values are also sent there. These CSV files are the record.\n"
 
-README_TAIL = """Attribution: Generated using E.U. Copernicus Marine Service Information. Sea ice: University of Bremen. SST and chlorophyll
-from NOAA CoastWatch and NASA/NOAA VIIRS. Argo data were collected and made freely available by the International Argo
-Program and the national programs that contribute to it. Check each source's terms of use before publishing these data
-further.
-"""
+# What each product's provider asks to be said, in the README.txt of the voyage folder. One sentence per provider: a sentence shared
+# by several products (the Copernicus four, the two Argo families) is written once. Only the enabled products are credited.
+_COPERNICUS = "Generated using E.U. Copernicus Marine Service Information."
+_ARGO = ("Argo data were collected and made freely available by the International Argo Program and the national programs that "
+         "contribute to it.")
+ATTRIBUTION = {
+    'sea_ice': "Sea ice: University of Bremen (AMSR2, ASI algorithm).",
+    'sst_mur': "Sea surface temperature: MUR, provided by NASA JPL, distributed by NOAA CoastWatch.",
+    'chlorophyll_noaa20': "Chlorophyll: VIIRS NOAA-20 from NASA/NOAA, distributed by NOAA NESDIS CoastWatch.",
+    'argo': _ARGO,
+    'argo_bgc': _ARGO,
+    'drifters': "Surface drifter data: NOAA Observing System Monitoring Center (OSMC).",
+    'currents_sea_level': _COPERNICUS,
+    'waves': _COPERNICUS,
+    'chlorophyll_copernicus': _COPERNICUS,
+    'sst_ostia': _COPERNICUS,
+}
+README_TERMS = "Check each source's terms of use before publishing these data further."
+
+
+def attribution_text(enabled):
+    """The attribution paragraph for the enabled products: each provider's sentence once, in the order of config.PRODUCT_NAMES."""
+    sentences = []
+    for name in enabled:
+        if ATTRIBUTION[name] not in sentences:
+            sentences.append(ATTRIBUTION[name])
+    return textwrap.fill("Attribution: " + " ".join(sentences + [README_TERMS]), width=125) + "\n"
 
 
 def readme_text(product_names, influx_enabled):
@@ -104,7 +128,7 @@ def readme_text(product_names, influx_enabled):
     text += "\n"
     if influx_enabled:
         text += README_INFLUX + "\n"
-    return text + README_TAIL
+    return text + attribution_text(enabled)
 
 
 PRODUCTS = {

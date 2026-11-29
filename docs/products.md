@@ -32,7 +32,7 @@ For a voyage called `MYVOYAGE01` and `output.folder` left at its default, the fi
 
 ```
 <output.root>/MYVOYAGE01/satellite_and_argo_data/
-    README.txt                                  written once; describes every enabled product
+    README.txt                                  written once; describes, and credits the sources of, every enabled product
     bremen_amsr2/sea_ice/sea_ice_<date>.csv
     noaa_coastwatch/sst_mur/sst_mur_<date>.csv
     noaa_coastwatch/chlorophyll_noaa20/chlorophyll_noaa20_<date>.csv

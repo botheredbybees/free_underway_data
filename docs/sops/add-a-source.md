@@ -226,26 +226,32 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
       setting gets `- products.sst_demo.box_deg is not a known setting (known: enabled)`. (`sst_demo` has none.)
 
    b. `registry.py`: the function (`PRODUCTS`), where its CSV files go (`FILES`), and a paragraph for the README file the tool
-      writes in the voyage folder (`DOCS`).
+      writes in the voyage folder (`DOCS`), and the line of thanks the provider asks for (`ATTRIBUTION`: one sentence, written once in the README
+      even when several products share it, and only for the products that are switched on).
 
       ```diff
       --- a/src/free_underway_data/registry.py
       +++ b/src/free_underway_data/registry.py
-      @@ -1,2 +1,2 @@
+      @@ -2,3 +2,3 @@
+       
       -from .sources import argo, bremen, coastwatch, copernicus, osmc
       +from .sources import argo, bremen, coastwatch, copernicus, osmc, sst_demo
        from .config import PRODUCT_NAMES
-      @@ -18,2 +18,3 @@ FILES = {
+      @@ -20,2 +20,3 @@
            'drifters': ('noaa_osmc/drifters', 'drifters_nearby'),
       +    'sst_demo': ('example_erddap/sst_demo', 'sst_demo'),
        }
-      @@ -81,2 +82,5 @@ DOCS = {
-                                  apart from the others in this feed.
-      +""",
+      @@ -84,2 +85,5 @@
+       """,
       +    'sst_demo': """  example_erddap/sst_demo/                     A made-up example product: sea surface temperature (daily) at the ship cell, from
       +                           a made-up ERDDAP server. It exists only to show how a product is added.
-       """,
-      @@ -120,2 +124,3 @@ PRODUCTS = {
+      +""",
+       }
+      @@ -108,2 +112,3 @@
+           'sst_ostia': _COPERNICUS,
+      +    'sst_demo': "Example sea surface temperature: a made-up example server.",
+       }
+      @@ -144,2 +149,3 @@
            "sst_ostia": copernicus.fetch_sst_ostia,
       +    "sst_demo": sst_demo.fetch_sst_demo,
        }
@@ -604,7 +610,7 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
 - [ ] A real run with the product turned on gives `<product> ok: 1 row(s)`, a CSV in the expected folder, a NetCDF file the CF checker accepts (0 errors, 0 warnings), and, if InfluxDB is on, points.
 - [ ] An empty value in the source comes out as an empty field, not a zero (the test of step 2).
 - [ ] The golden tests still pass.
-- [ ] The terms of the source are in `docs/terms.md` and the attribution is in the README file the tool writes (`registry.README_TAIL`) if the provider asks for one.
+- [ ] The terms of the source are in `docs/terms.md` and the attribution is in `registry.ATTRIBUTION` (it goes into the README file the tool writes, only when the product is on).
 
 ## If it goes wrong
 
@@ -616,6 +622,7 @@ turn and running the whole suite (with the test file of step 2 present, and with
 | The name in `PRODUCT_NAMES` (`config.py`) | `tests/test_config.py::test_the_registry_names_match_the_config_names`, `tests/test_writer.py::test_every_product_has_a_readme_paragraph`, `tests/test_registration.py::test_the_netcdf_descriptions_name_only_known_products` | Without it the product is also refused under `products:` as unknown. |
 | The function in `registry.PRODUCTS` | `tests/test_config.py::test_the_registry_names_match_the_config_names` | The two lists must have the same names in the same order. |
 | The files in `registry.FILES` | `tests/test_writer.py::test_every_product_has_a_file_layout`, `tests/test_netcdf_cf.py::test_cf_checker_finds_no_errors_or_warnings[sst_demo]` | Without it the CSV would go to a folder named after the product, with no source folder. |
+| The sentence in `registry.ATTRIBUTION` | `tests/test_writer.py::test_every_product_has_an_attribution` | Without it the README file would not credit the provider. |
 | The paragraph in `registry.DOCS` | `tests/test_writer.py::test_every_product_has_a_readme_paragraph`, and any test that runs the runner with the product (`KeyError: 'sst_demo'` while writing the README file) | A real run would stop with that error. |
 | The product in `docs/products.md` (its name in backticks) | `tests/test_docs.py::test_every_product_is_described_in_products_md` | Only the name is checked. The rest of that page is by hand. |
 | The description in `nc_specs.TRAJECTORY_SPECS` | `tests/test_registration.py::test_every_product_has_a_netcdf_description` (message: `sinks/nc_specs.py TRAJECTORY_SPECS has no entry (and not a profile or drifter product): ['sst_demo']`); also `tests/test_netcdf_cf.py::test_every_trajectory_product_has_columns_in_this_test` and `test_cf_checker_finds_no_errors_or_warnings[sst_demo]` when the product is in `COLUMNS` of that file | Argo, Argo BGC and drifters are the only products allowed to have no entry: they are built by their own builders. A run without the entry says `netcdf ok: 0 file(s)` for the product. |
