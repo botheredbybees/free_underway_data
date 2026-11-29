@@ -168,6 +168,7 @@ Choose where the tool comes from:
    ```
    free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
      voyage folder /data/voyages/MYVOYAGE01: exists
+     state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
      position: -60.1000, 140.2000 at 2026-11-29 06:41Z
      sea_ice: ok
      sst_mur: ok

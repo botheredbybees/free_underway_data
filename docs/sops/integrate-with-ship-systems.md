@@ -157,6 +157,7 @@ free-underway-data check --config ~/free_underway_data.yaml
 ```
 free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
   voyage folder /data/voyages/MYVOYAGE01: exists
+  state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
   position: -60.1000, 140.2000 at 2026-11-29 06:42Z
   sea_ice: ok
   ...
@@ -201,6 +202,7 @@ in the configuration ([Credentials](credentials.md)).
 ```
 free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, argo, drifters
   voyage folder /data/voyages/MYVOYAGE01: exists
+  state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
   position: -60.1000, 140.2000 at 2026-11-29 06:54Z
   sea_ice: ok
   ...
@@ -229,6 +231,7 @@ position:
 ```
 free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo
   voyage folder /data/MYVOYAGE01: exists
+  state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
   position: -55.5000, 150.2500 at 2026-11-29 06:54Z
   sea_ice: ok
   sst_mur: ok
@@ -246,7 +249,8 @@ This is `examples/fake_ship/config.yaml`; follow `examples/fake_ship/README.md`.
 ```
 free-underway-data check: voyage FAKE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
   voyage folder ./out/FAKE01: exists
-  position: -60.0000, 140.0000 at 2026-11-29 06:54Z
+  state file ./state.json: its folder is writable
+  position: -60.0000, 140.0000 at 2026-11-29 10:42Z
   sea_ice: ok
   sst_mur: ok
   chlorophyll_noaa20: ok

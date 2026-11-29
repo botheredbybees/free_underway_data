@@ -76,6 +76,7 @@ Choose how the voyage ID changes on your ship:
    ```
    free-underway-data check: voyage MYVOYAGE02, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
      voyage folder /data/voyages/MYVOYAGE02: exists
+     state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
      position: PROBLEM: cannot read /data/voyages/MYVOYAGE02/underway/merged_1min.csv: it does not exist yet
    ```
 

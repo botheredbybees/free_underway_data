@@ -86,6 +86,7 @@ it: removing the program leaves them where they are.
    0.0.1
    free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
      voyage folder /data/voyages/MYVOYAGE01: exists
+     state file /home/ops/.local/state/free_underway_data/state.json: its folder is writable
      ...
    ```
 

@@ -53,7 +53,8 @@ terminal.
    ```
    free-underway-data check: voyage FAKE01, products sea_ice, sst_mur, chlorophyll_noaa20, argo, argo_bgc, drifters
      voyage folder ./out/FAKE01: exists
-     position: -60.0000, 140.0000 at 2026-11-29 06:07Z
+     state file ./state.json: its folder is writable
+     position: -60.0000, 140.0000 at 2026-11-29 10:42Z
      sea_ice: ok
      sst_mur: ok
      chlorophyll_noaa20: ok
