@@ -182,6 +182,8 @@ def _check(cfg, names, voyage, now):
     except NoPosition as e:
         print(f"  position: PROBLEM: {e}")
         status = 1
+    for note in cfg.notes:
+        print(f"  {note}")
     for n, s in probe_sources(names).items():
         print(f"  {n}: {s}")
     if cfg.output["influx"].get("enabled") and sinflux.from_config(cfg.output["influx"]) is None:

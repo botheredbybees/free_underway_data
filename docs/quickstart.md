@@ -167,6 +167,10 @@ accounts:
 
 The folder `/data/voyages/MYVOYAGE01` (the `output.root` plus the voyage ID) **must exist**. The tool never makes it.
 
+Say the sea ice hemisphere in the file, as above: with `sea_ice: {}` and no `hemisphere` the tool uses `antarctic` (a ship in the
+Arctic would then get an empty concentration), and `check` prints `sea_ice: hemisphere not set, using antarctic`. Use `arctic`, or
+`both` for a ship that crosses the equator.
+
 ## 7. Check the setup
 
 ```
@@ -190,6 +194,7 @@ free-underway-data check: voyage MYVOYAGE01, products sea_ice, sst_mur, chloroph
 
 What the lines mean:
 
+- `sea_ice: hemisphere not set, using antarctic` means `products.sea_ice` has no `hemisphere`, so the Antarctic grid is used. Set it.
 - `voyage folder ...: MISSING (the job never creates it)` means the folder does not exist yet. Make it, or check the voyage name.
 - `state file ...: its folder is NOT writable` means the tool could not remember which Argo profiles and drifter observations it
   has listed (for example a read-only home folder). The exit code is 1. Point `state_file` at a folder the job's user can write.

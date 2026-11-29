@@ -218,3 +218,15 @@ def test_every_documented_setting_still_loads():
                  "query": "q", "token_env": "T"}, "output": {"root": "/r"}, "products": ["waves"]})
     load_config({"voyage": {"source": "date"}, "position": {"source": "erddap", "url": "u", "dataset": "d",
                  "columns": {"time": "t", "latitude": "a", "longitude": "b"}}, "output": {"root": "/r"}, "products": ["waves"]})
+
+
+def test_the_config_notes_a_sea_ice_hemisphere_that_was_left_to_the_default():
+    note = "sea_ice: hemisphere not set, using antarctic"
+    assert load_config(minimal(products={"sea_ice": {}})).notes == [note]
+    assert load_config(minimal(products=["sea_ice"])).notes == [note]
+    assert load_config(minimal(products={"sea_ice": None, "waves": {}})).notes == [note]
+    for given in ("antarctic", "arctic", "both"):                       # said in the file, even if it is the default value
+        assert load_config(minimal(products={"sea_ice": {"hemisphere": given}})).notes == []
+    assert load_config(minimal(products={"waves": {}})).notes == []       # sea ice not enabled
+    assert load_config(minimal(products={"sea_ice": {"enabled": False}, "waves": {}})).notes == []
+    assert load_config(minimal(products={"sea_ice": {}})).products["sea_ice"]["hemisphere"] == "antarctic"   # behaviour unchanged

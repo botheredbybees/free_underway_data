@@ -1,7 +1,7 @@
 """Load and validate the YAML configuration. Every problem is reported at once."""
 import copy
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import yaml
 
@@ -51,6 +51,7 @@ class Config:
     skip_voyages: list
     state_file: str
     cache_dir: str
+    notes: list = field(default_factory=list)      # things `check` says about a default that was used
 
 
 def _merge(base, over):
@@ -109,7 +110,7 @@ def _need(section, name, keys, errors):
             errors.append(f"{name}.{k} is required")
 
 
-def _products(raw, errors):
+def _products(raw, errors, notes=None):
     out = {}
     if isinstance(raw, list) and all(isinstance(n, str) for n in raw):
         raw = {n: {} for n in raw}
@@ -129,6 +130,8 @@ def _products(raw, errors):
         if opts.pop("enabled", True) is False:
             continue
         if name == "sea_ice":
+            if "hemisphere" not in opts and notes is not None:
+                notes.append("sea_ice: hemisphere not set, using antarctic")
             opts.setdefault("hemisphere", "antarctic")
             if opts["hemisphere"] not in HEMISPHERES:
                 errors.append(f"products.sea_ice.hemisphere must be one of {', '.join(HEMISPHERES)}, not {opts['hemisphere']!r}")
@@ -200,9 +203,10 @@ def load_config(source):
     _need(output, "output", ["root"], errors)
     if isinstance(output["influx"], dict) and output["influx"].get("enabled"):
         _need(output["influx"], "output.influx", ["url", "org"], errors)
-    products = _products(raw.get("products"), errors)
+    notes = []
+    products = _products(raw.get("products"), errors, notes)
     if errors:
         raise ConfigError("\n".join("- " + e for e in errors))
     return Config(voyage=voyage, position=position, output=output, products=products, accounts=cfg["accounts"],
                   metadata=cfg["metadata"], skip_voyages=[str(v) for v in (cfg["skip_voyages"] or [])],
-                  state_file=os.path.expanduser(cfg["state_file"]), cache_dir=os.path.expanduser(cfg["cache_dir"]))
+                  state_file=os.path.expanduser(cfg["state_file"]), cache_dir=os.path.expanduser(cfg["cache_dir"]), notes=notes)

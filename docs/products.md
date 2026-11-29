@@ -65,7 +65,7 @@ Rules that hold for every product:
 
 | Option | Products | Meaning | Default |
 |---|---|---|---|
-| `hemisphere` | `sea_ice` | `antarctic`, `arctic`, `both` or `none`. `both` uses the Antarctic grid for a ship south of the equator and the Arctic grid for a ship north of it; a ship at latitude exactly 0 gets the Arctic grid. `none` switches the product off. | `antarctic` |
+| `hemisphere` | `sea_ice` | `antarctic`, `arctic`, `both` or `none`. `both` uses the Antarctic grid for a ship south of the equator and the Arctic grid for a ship north of it; a ship at latitude exactly 0 gets the Arctic grid. `none` switches the product off. When the setting is left out, `antarctic` is used and `check` prints `sea_ice: hemisphere not set, using antarctic`; a ship in the Arctic needs `arctic` or `both`. | `antarctic` |
 | `radius_km` | `argo`, `argo_bgc`, `drifters` | Search radius around the ship, in km. | 300 for Argo, 500 for drifters |
 | `days` | `argo`, `argo_bgc` | How many days back to look for profiles. | 10 |
 

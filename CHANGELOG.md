@@ -91,6 +91,9 @@ The first release.
   InfluxDB dataset tags, `check`'s server list, the configuration defaults), which is how the Arctic sea ice tag and the stale
   chlorophyll address went wrong. Each is now defined once, in the module that fetches the data, and the others import it; a test
   fails when a second copy of one of them appears in the package.
+- `products.sea_ice` without a `hemisphere` silently used the Antarctic grid (a ship in the Arctic got an empty concentration).
+  The default is unchanged, but `check` now prints `sea_ice: hemisphere not set, using antarctic`, and `docs/products.md` and the
+  quickstart say so.
 
 ### Known limitations
 

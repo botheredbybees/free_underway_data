@@ -343,3 +343,12 @@ def test_the_summary_line_warns_once_per_redirect_to_another_host(tmp_path, monk
     out = capsys.readouterr().out
     assert out.count('warning: old.example redirected to new.example; the data source may have moved') == 1
     assert 'downloaded' in out
+
+
+def test_check_says_when_sea_ice_uses_the_default_hemisphere(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "probe_sources", lambda names: {n: "ok" for n in names})
+    assert cli.main(["check", "--config", write_config(tmp_path, products={"sea_ice": {}})]) == 0
+    out = capsys.readouterr().out
+    assert out.count("  sea_ice: hemisphere not set, using antarctic") == 1
+    assert cli.main(["check", "--config", write_config(tmp_path, products={"sea_ice": {"hemisphere": "both"}})]) == 0
+    assert "hemisphere not set" not in capsys.readouterr().out
