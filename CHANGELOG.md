@@ -126,6 +126,11 @@ The first release.
 - The `chlor_a` unit check was an exact text match, so a respelling of the same unit stopped the product. The unit text is now
   compared in lower case without spaces, `^`, `.` and `*`, and `mg m^-3`, `mg m-3`, `mg/m3` and `mgm3` are accepted; a different
   unit (`ug/L`, `K`) is still refused.
+- Smaller corrections: `docs/products.md` no longer says the
+  old VIIRS dataset was served "until 29 November 2026" (that is the day the redirect was seen); the troubleshooting page lists a
+  killed run as a cause of repeated Argo rows, and the unit refusals of `sst_mur` and `chlorophyll_noaa20`; the pasted `check`
+  output in the SOPs shows the `state file` line. New tests: a leftover `.tmp` NetCDF file from a crashed write is overwritten by
+  the next build, a crash while writing leaves the earlier file alone, and the scrub test's patterns match in any letter case.
 
 ### Known limitations
 

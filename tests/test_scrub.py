@@ -125,6 +125,16 @@ def test_a_planted_string_is_reported_in_json_and_suffixless_files(tmp_path, lab
     assert any(f": {expected}: " in h for h in hits), hits                         # and under the pattern that is meant to catch it
 
 
+@pytest.mark.parametrize("label", sorted(k for k, v in PLANTED.items() if v != v.lower() or v != v.upper()))
+@pytest.mark.parametrize("change", [str.lower, str.upper])
+def test_the_patterns_are_not_case_sensitive(tmp_path, label, change):
+    # the patterns are meant to be case-insensitive (re.IGNORECASE): a name written in capitals or small letters is just as private
+    make_repo(tmp_path)
+    (tmp_path / "notes.txt").write_text(f"see {change(PLANTED[label])} here\n")
+    expected = label.split(" (")[0]
+    assert any(f": {expected}: " in h for h in scan(tmp_path))
+
+
 def test_a_planted_string_in_a_subfolder_and_a_hidden_file_is_reported(tmp_path):
     make_repo(tmp_path)
     (tmp_path / "a" / "b").mkdir(parents=True)

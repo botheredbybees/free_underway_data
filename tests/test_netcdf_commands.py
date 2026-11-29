@@ -68,3 +68,30 @@ def test_build_after_run_survives_a_bad_csv(tmp_path):
     rows[0]["ship_time_utc"] = "not a time"
     write_csv(tmp_path / "V1" / "satellite_and_argo_data", "waves", rows)
     assert netcdf.build_after_run(cfg, "V1", ["waves"], NOW).startswith("error:")
+
+
+def test_a_leftover_tmp_file_from_a_crashed_write_is_overwritten_by_the_next_build(tmp_path):
+    # second review, test gap: a crash between opening `<name>.nc.tmp` and renaming it leaves the .tmp behind; the next build
+    # opens it with mode "w" (truncating), writes the real file and renames it away, so nothing stale is left or read
+    cfg = make_cfg(tmp_path)
+    write_csv(tmp_path / "V1" / "satellite_and_argo_data", "waves", make_rows("waves"))
+    out = tmp_path / "V1" / "satellite_and_argo_data" / "netcdf"
+    out.mkdir(parents=True)
+    (out / "waves_V1.nc.tmp").write_bytes(b"half a file from a crash " * 100)
+    [path] = netcdf.build_all(cfg, "V1", ["waves"], NOW)
+    assert sorted(p.name for p in out.iterdir()) == ["waves_V1.nc"]
+    with netCDF4.Dataset(path) as ds:
+        assert ds.id == "V1" and ds.dimensions["obs"].size == 3
+
+
+def test_a_crash_while_writing_leaves_the_earlier_good_file_alone(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path)
+    write_csv(tmp_path / "V1" / "satellite_and_argo_data", "waves", make_rows("waves"))
+    [path] = netcdf.build_all(cfg, "V1", ["waves"], NOW)
+    good = open(path, "rb").read()
+
+    def boom(*a, **k):
+        raise RuntimeError("disk gone")
+    monkeypatch.setattr(netcdf, "set_var_attrs", boom)      # raised inside the open file
+    assert netcdf.build_after_run(cfg, "V1", ["waves"], NOW).startswith("error: RuntimeError")
+    assert open(path, "rb").read() == good

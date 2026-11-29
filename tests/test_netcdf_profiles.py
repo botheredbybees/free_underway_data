@@ -271,3 +271,14 @@ def test_build_all_writes_all_three_files(tmp_path):
     write_drifters(tmp_path / "V1" / "satellite_and_argo_data")
     paths = netcdf.build_all(make_cfg(tmp_path), "V1", ["argo", "argo_bgc", "drifters", "waves"], NOW)
     assert [p.split("/")[-1] for p in paths] == ["argo_V1.nc", "argo_bgc_V1.nc", "drifters_V1.nc"]
+
+
+def test_a_leftover_tmp_file_from_a_crashed_write_is_overwritten_by_the_next_profile_build(tmp_path):
+    write_core(tmp_path)
+    out = tmp_path / "netcdf"
+    out.mkdir()
+    (out / "argo_TEST01.nc.tmp").write_bytes(b"half a file from a crash " * 100)
+    path = netcdf.build_product(str(tmp_path), "TEST01", "argo", META)
+    assert sorted(p.name for p in out.iterdir()) == [os.path.basename(path)]
+    with raw(netCDF4.Dataset(path)) as ds:
+        assert ds.dimensions["profile"].size == 2
