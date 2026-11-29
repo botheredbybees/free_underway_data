@@ -102,13 +102,14 @@ def test_mur_stays_on_the_pfeg_host():
     assert net.urls[0].startswith('https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.csv?')
 
 
-@pytest.mark.parametrize('unit', ['mg m^-3', 'mg m-3', 'mg/m3', 'mg/m^3', 'mg m^-3 ', 'mg.m-3', 'mg*m^-3', 'MG M-3', 'mgm3', 'mg  m^-3'])
+@pytest.mark.parametrize('unit', ['mg m^-3', 'mg m-3', 'mg/m3', 'mg/m^3', 'mg m^-3 ', 'mg.m-3', 'mg*m^-3', 'MG M-3', 'mg  m^-3'])
 def test_chlorophyll_accepts_the_units_the_server_and_the_old_tests_write(unit):
     [(_, _, row)] = fetch_ocean_colour(NOW, POS, FakeNet([('noaacwN20VIIRSchlaDaily', CHL_CSV.replace('mg m^-3', unit))]))
     assert row['chlor_a_mg_m3'] == '0.4'
 
 
-@pytest.mark.parametrize('unit', ['ug/L', 'ug L-1', 'mg/L', 'mol m-3', 'mg m-2', 'mg/m2', 'K', 'kelvin', ''])
+@pytest.mark.parametrize('unit', ['ug/L', 'ug L-1', 'mg/L', 'mol m-3', 'mg m-2', 'mg/m2', 'K', 'kelvin', '',
+                                  'mg m^3', 'mg m3', 'mgm3', 'mg/m^-3'])      # a positive exponent is a different unit
 def test_chlorophyll_refuses_an_unexpected_unit(unit):
     net = FakeNet([('noaacwN20VIIRSchlaDaily', CHL_CSV.replace('mg m^-3', unit))])
     with pytest.raises(ProductError, match='units'):

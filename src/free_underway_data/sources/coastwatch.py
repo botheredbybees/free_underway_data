@@ -9,12 +9,14 @@ SST_DATASET = 'jplMURSST41'
 # The VIIRS dataset moved on the server: nesdisVHNnoaa20chlaDaily on coastwatch.pfeg.noaa.gov now answers 302 to this one.
 CHL_SERVER = 'https://coastwatch.noaa.gov/erddap'
 CHL_DATASET = 'noaacwN20VIIRSchlaDaily'
-CHL_UNITS = ('mgm-3', 'mg/m3', 'mgm3')     # mg m^-3 as the server writes it, and its other spellings, after _unit_key()
+CHL_UNITS = ('mgm^-3', 'mgm-3', 'mg/m3', 'mg/m^3')     # milligram per cubic metre, as the server writes it and as people respell it
 
 
 def _unit_key(text):
-    """A unit text in lower case without spaces, ^, . and *, so that `mg m^-3`, `mg m-3` and `mg.m-3` compare equal."""
-    return ''.join(c for c in str(text).lower() if c not in ' ^.*')
+    """A unit text in lower case without spaces, dots and stars, so that `mg m^-3`, `mg  m-3` and `mg.m-3` compare equal.
+
+    The `^` is kept on purpose: `mg m^3` (a positive exponent) is a different unit and must not pass for `mg m^-3`."""
+    return ''.join(c for c in str(text).lower() if c not in ' .*')
 SST_BOX_DEG = 0.05
 CHL_BOX_DEG = 0.1
 SST_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'sst_degC', 'sst_box_mean_degC',
