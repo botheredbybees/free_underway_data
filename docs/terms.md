@@ -2,10 +2,23 @@
 
 ## What this repository is, and is not
 
-This repository holds **no data and redistributes none**. It is a program. When you run it, the program asks each data provider's
+The tool and its documents hold **no data and redistribute none**. It is a program. When you run it, the program asks each data provider's
 public server for values at your ship's position and writes the answers into files on your computer. The data belong to the
 providers, and **each provider's own terms apply** to the files you make. The program's own licence (MIT, see `LICENSE`) covers
 the code only. It does not cover the data.
+
+**One exception: the test suite.** `tests/golden/responses/` (about 250 KB, kept below 300 KB by a test) holds a few small recorded
+answers from public servers, replayed by the tests so that they run without the internet. They are used for nothing else and are not in
+the installed package. They are the providers' data, under the providers' terms, with these acknowledgements:
+
+- NOAA CoastWatch ERDDAP (MUR sea surface temperature `jplMURSST41` and VIIRS NOAA-20 chlorophyll): "Sea surface temperature: MUR, provided
+  by JPL under support by the NASA MEaSUREs program, distributed by NOAA CoastWatch"; chlorophyll from NASA/NOAA VIIRS, distributed by NOAA
+  NESDIS CoastWatch. Terms: <https://coastwatch.pfeg.noaa.gov/erddap/> and <https://coastwatch.noaa.gov/erddap/> (each dataset's `license` and
+  `acknowledgement`).
+- Argo (Ifremer ERDDAP, `ArgoFloats` and `ArgoFloats-synthetic-BGC`): "These data were collected and made freely available by the
+  International Argo Program and the national programs that contribute to it." Terms: <https://argo.ucsd.edu/data/acknowledging-argo/>.
+- NOAA Observing System Monitoring Center (OSMC, `OSMC_flattened`, drifting buoys): data produced by NOAA, released under CC0 1.0.
+  Terms: <https://osmc.noaa.gov/erddap/> (the dataset's `license`).
 
 The notes below were read from each provider's own pages and dataset descriptions on 29 November 2026. Terms change. Read the
 provider's current terms before you publish, share outside your ship or institution, or sell anything made from these files.

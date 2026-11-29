@@ -127,5 +127,7 @@ environment. `docs/quickstart.md` goes through it step by step, including how to
 
 ## Licence
 
-MIT, see `LICENSE`. That covers the code. This repository holds no data and redistributes none: the data belong to their
-providers, and each provider's terms apply (`docs/terms.md`).
+MIT, see `LICENSE`. That covers the code. The tool and its documents hold no data and redistribute none: the data belong to their
+providers, and each provider's terms apply (`docs/terms.md`). The one exception is the test suite: `tests/golden/responses/` holds a few small
+recorded answers from public servers (NOAA CoastWatch ERDDAP, the Ifremer ERDDAP for Argo, and NOAA OSMC), about 250 KB in all, replayed by the
+tests and used for nothing else; they are not in the installed package. Their sources and terms are in `docs/terms.md` and `tests/golden/README.txt`.

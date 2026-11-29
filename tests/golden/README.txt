@@ -20,6 +20,20 @@ Run
   LEGACY_SIDECAR_DIR=<directory holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q
   Without LEGACY_SIDECAR_DIR the tests are skipped (by design: the legacy script is not part of this repository).
 
+What is kept in the repository, and under whose terms
+  responses/ holds recorded answers from three public servers, used only by these tests (never by the tool, and not in the installed
+  package), about 250,000 bytes in all. A test (tests/test_recorded_answers_size.py) fails when they pass 300,000 bytes, so they
+  cannot grow unnoticed. They are the providers' data and the providers' terms apply:
+    NOAA CoastWatch ERDDAP, MUR sea surface temperature (jplMURSST41, JPL, NASA MEaSUREs) and VIIRS NOAA-20 chlorophyll (NASA/NOAA
+      NESDIS CoastWatch). Terms: https://coastwatch.pfeg.noaa.gov/erddap/ and https://coastwatch.noaa.gov/erddap/ (each dataset's
+      `license` and `acknowledgement`). Acknowledgement: "Sea surface temperature: MUR, provided by JPL under support by the NASA
+      MEaSUREs program, distributed by NOAA CoastWatch."
+    Ifremer ERDDAP, Argo (ArgoFloats, ArgoFloats-synthetic-BGC). Terms: https://argo.ucsd.edu/data/acknowledging-argo/. Acknowledgement:
+      "These data were collected and made freely available by the International Argo Program and the national programs that
+      contribute to it."
+    NOAA OSMC ERDDAP, drifting buoys (OSMC_flattened). Terms: https://osmc.noaa.gov/erddap/ (data produced by NOAA, CC0 1.0).
+  docs/terms.md says the same.
+
 Inputs
   responses/            Real answers from the Ifremer, NOAA CoastWatch and NOAA OSMC ERDDAP servers (text, one file per URL, named by the
                         SHA-1 of the URL), index.json (URL -> file, or URL -> the error text of an HTTP 400/404) and meta.json (the
