@@ -36,5 +36,11 @@ Errors and warnings must both be 0. Information messages are fine (the checker n
 the `trajectory` and product time variables as "used in a non-standard way"). The checker prints a lot of
 SyntaxWarning noise from its own code on newer Python versions; ignore it.
 
-The tests in `tests/test_netcdf_cf.py` run this command on one file per position-sampled product and fail on any
-error or warning. They skip if the checker is not installed.
+The tests in `tests/test_netcdf_cf.py` run this command on every NetCDF product file (the position-sampled products,
+Argo core and biogeochemical, and drifters) and fail on any error or warning. They skip if the checker is not installed.
+
+`netcdf.warn_out_of_range(path)` lists the variables with values outside their `valid_min`/`valid_max` (the `netcdf`
+command prints them as `warning:` lines and the after-run build adds a count to its result). It reads the raw values with
+auto-masking off, because the NetCDF libraries otherwise hide exactly the values it looks for; it skips NaN and fill, skips a
+value whose quality flag is 3 or 4 (Argo's own "probably bad" and "bad"), and never changes a file.
+`tests/test_netcdf_real_data.py` builds the files from the recorded real answers and compares every number with its CSV.

@@ -264,6 +264,7 @@ def build_profiles(path, voyage, family, profile_rows, level_rows, meta):
                 float_variable(ds, f"shallowest_{name}", [to_float(p.get(col)) for p in profiles], "profile", units, f"shallowest {long_name}", None, vmin, vmax)
                 if qc and qc in profiles[0]:
                     qc_variable(ds, f"shallowest_{qc}", [p.get(qc) for p in profiles], "profile", f"quality flag of the shallowest {long_name}")
+                    ds[f"shallowest_{name}"].ancillary_variables = f"shallowest_{qc}"
         for col, name, dtype, units, long_name, std, vmin, vmax, qc in specs:
             v = float_variable(ds, name, [to_float(lv.get(col)) for lv in levels], "obs", units, long_name, std, vmin, vmax)
             if name == "pres":
@@ -367,6 +368,33 @@ def build_all(cfg, voyage, names, now):
     return paths
 
 
+BAD_QC_FLAGS = (3, 4)      # Argo: probably bad, bad. Such values may be physically impossible; they are not a finding.
+
+
+def warn_out_of_range(path):
+    """Messages, one per variable, for values outside the variable's valid_min/valid_max; [] when there are none.
+
+    Reads the file raw (auto-masking off: otherwise the library hides every value outside the range and the check finds
+    nothing). NaN and fill are never out of range. A value whose quality companion (ancillary_variables) holds 3 or 4 is
+    skipped. The file is only read."""
+    import netCDF4
+    found = []
+    with netCDF4.Dataset(path) as ds:
+        ds.set_auto_mask(False)
+        for name, v in ds.variables.items():
+            if "valid_min" not in v.ncattrs() or "valid_max" not in v.ncattrs():
+                continue
+            vmin, vmax = float(v.valid_min), float(v.valid_max)
+            values = np.asarray(v[:], dtype="f8")
+            outside = np.isfinite(values) & ((values < vmin) | (values > vmax))
+            for qc_name in getattr(v, "ancillary_variables", "").split():
+                if qc_name in ds.variables:
+                    outside &= ~np.isin(np.asarray(ds.variables[qc_name][:]), BAD_QC_FLAGS)
+            if outside.any():
+                found.append(f"{name}: {int(outside.sum())} value(s) outside [{vmin}, {vmax}]")
+    return found
+
+
 def build_command(cfg, voyage, names, now):
     """The `netcdf` command: rebuild the files from the CSVs. Exit 0, or 1 when netCDF4 is not installed."""
     try:
@@ -381,13 +409,17 @@ def build_command(cfg, voyage, names, now):
     print(f"free-underway-data {voyage}: wrote {len(paths)} NetCDF file(s)")
     for p in paths:
         print(f"  {p}")
+        for message in warn_out_of_range(p):
+            print(f"warning: {os.path.basename(p)}: {message}")
     return 0
 
 
 def build_after_run(cfg, voyage, names, now):
     """Called after a run: never raises; 'ok: N file(s)' or 'error: why'."""
     try:
-        return f"ok: {len(build_all(cfg, voyage, names, now))} file(s)"
+        paths = build_all(cfg, voyage, names, now)
+        flagged = sum(len(warn_out_of_range(p)) for p in paths)
+        return f"ok: {len(paths)} file(s)" + (f"; warning: {flagged} variable(s) have values outside their valid range" if flagged else "")
     except ImportError:
         return "error: free_underway_data[netcdf] needs the netCDF4 package (pip install free_underway_data[netcdf])"
     except Exception as e:
