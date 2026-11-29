@@ -10,14 +10,14 @@ VOYAGE_RE = re.compile(r"[A-Za-z0-9_]+")
 
 def _checked(value):
     if isinstance(value, int) and not isinstance(value, bool):
-        value = str(value)                     # YAML reads an unquoted 202627010 as a number
+        value = str(value)                     # YAML reads an unquoted 123456789 as a number
     if not isinstance(value, str) or not VOYAGE_RE.fullmatch(value):
         raise RuntimeError(f"{value!r} is not a voyage ID (letters, digits and underscore only)")
     return value
 
 
 def current_voyage(url, get=None):
-    """The voyage OpenVDM is on. getCruiseID answers {"cruiseID": "202627010"}; anything else is an error, not a voyage."""
+    """The voyage OpenVDM is on. getCruiseID answers {"cruiseID": "123456789"}; anything else is an error, not a voyage."""
     get = get or requests.get
     r = get(url, timeout=30)
     r.raise_for_status()

@@ -106,7 +106,7 @@ def test_a_section_that_is_not_a_block_is_a_config_error_not_a_crash():
 
 
 def test_skip_voyages_must_be_a_list_and_numbers_become_text():
-    assert load_config(minimal(skip_voyages=[202627010, "V2"])).skip_voyages == ["202627010", "V2"]
+    assert load_config(minimal(skip_voyages=[123456789, "V2"])).skip_voyages == ["123456789", "V2"]
     with pytest.raises(ConfigError, match="skip_voyages"):
         load_config(minimal(skip_voyages="V1"))
 

@@ -25,7 +25,7 @@ def write_position_csv(path, rows, header='_time,latitude_1-[x],latitude-[deg],l
     return path
 
 
-def make_voyage(tmp_path, voyage='202627VSATS'):
+def make_voyage(tmp_path, voyage='VOYAGE01'):
     vdir = tmp_path / voyage
     (vdir / 'underwaymerger').mkdir(parents=True)
     write_position_csv(vdir / 'underwaymerger' / 'uwy_data_1min_resolution.csv',
@@ -80,7 +80,7 @@ def test_main_exit_codes(tmp_path, monkeypatch, capsys):
     make_voyage(tmp_path)
     state_file = str(tmp_path / 'state.json')
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}, 'sea_ice': {}})
-    common = ['run', '--config', cfg, '--voyage', '202627VSATS', '--now', '2026-11-27T19:45:00Z']
+    common = ['run', '--config', cfg, '--voyage', 'VOYAGE01', '--now', '2026-11-27T19:45:00Z']
     fake_products(monkeypatch, ok=['waves'], bad=['sea_ice'])
     assert cli.main(common + ['--products', 'waves,sea_ice']) == 0          # one product worked: the job is fine
     assert cli.main(common + ['--products', 'sea_ice']) == 1                # nothing worked
@@ -89,7 +89,7 @@ def test_main_exit_codes(tmp_path, monkeypatch, capsys):
     assert 'waves ok: 1 row(s)' in out and 'sea_ice error: source down' in out
     assert cli.main(['run', '--config', cfg, '--voyage', 'NOPE', '--products', 'waves']) == 0   # no such voyage folder yet: nothing to do
     assert 'nothing to do yet' in capsys.readouterr().out
-    late = ['run', '--config', cfg, '--voyage', '202627VSATS', '--products', 'waves', '--now', '2026-11-28T09:00:00Z']
+    late = ['run', '--config', cfg, '--voyage', 'VOYAGE01', '--products', 'waves', '--now', '2026-11-28T09:00:00Z']
     assert cli.main(late) == 1                                                  # the position file is stale: a real fault
     assert cli.main(common + ['--products', 'not_a_product']) == 2
 
@@ -99,32 +99,32 @@ def test_main_dry_run_does_not_save_state(tmp_path, monkeypatch):
     state_file = tmp_path / 'state.json'
     fake_products(monkeypatch, ok=['waves'])
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}})
-    rc = cli.main(['run', '--config', cfg, '--voyage', '202627VSATS', '--products', 'waves', '--dry-run',
+    rc = cli.main(['run', '--config', cfg, '--voyage', 'VOYAGE01', '--products', 'waves', '--dry-run',
                    '--now', '2026-11-27T19:45:00Z'])
     assert rc == 0 and not state_file.exists()
 
 
 def test_skip_voyages_does_nothing_for_the_listed_voyage_and_starts_for_the_next(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627010')
-    make_voyage(tmp_path, '202627VSATS')
+    make_voyage(tmp_path, '123456789')
+    make_voyage(tmp_path, 'VOYAGE01')
     fake_products(monkeypatch, ok=['waves'])
-    cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, skip_voyages=['202627010'],
+    cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, skip_voyages=['123456789'],
                        state_file=str(tmp_path / 's.json'))
     base = ['--config', cfg, '--products', 'waves', '--now', '2026-11-27T19:45:00Z']
-    assert cli.main(['run', '--voyage', '202627010'] + base) == 0
+    assert cli.main(['run', '--voyage', '123456789'] + base) == 0
     assert 'is skipped' in capsys.readouterr().out
-    assert not (tmp_path / '202627010' / OUT_DIRNAME).exists() and not (tmp_path / 's.json').exists()
-    assert cli.main(['run', '--voyage', '202627VSATS'] + base) == 0
-    assert (tmp_path / '202627VSATS' / OUT_DIRNAME / 'copernicus_marine' / 'waves' / 'waves_2026-11-27.csv').exists()
+    assert not (tmp_path / '123456789' / OUT_DIRNAME).exists() and not (tmp_path / 's.json').exists()
+    assert cli.main(['run', '--voyage', 'VOYAGE01'] + base) == 0
+    assert (tmp_path / 'VOYAGE01' / OUT_DIRNAME / 'copernicus_marine' / 'waves' / 'waves_2026-11-27.csv').exists()
 
 
 def test_a_new_voyage_without_a_position_file_yet_is_not_a_failure(tmp_path, monkeypatch, capsys):
-    (tmp_path / '202627VSATS').mkdir()
+    (tmp_path / 'VOYAGE01').mkdir()
     fake_products(monkeypatch, ok=['waves'])
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, state_file=str(tmp_path / 's.json'))
-    rc = cli.main(['run', '--config', cfg, '--voyage', '202627VSATS', '--products', 'waves', '--now', '2026-11-27T19:45:00Z'])
+    rc = cli.main(['run', '--config', cfg, '--voyage', 'VOYAGE01', '--products', 'waves', '--now', '2026-11-27T19:45:00Z'])
     assert rc == 0 and 'nothing to do yet' in capsys.readouterr().out
-    assert list((tmp_path / '202627VSATS').iterdir()) == []
+    assert list((tmp_path / 'VOYAGE01').iterdir()) == []
 
 
 def test_main_fails_loudly_when_openvdm_gives_no_voyage(tmp_path, monkeypatch, capsys):
@@ -179,10 +179,10 @@ def waves_product(now, pos, net, **k):
 
 
 def test_main_exit_code_ignores_influx_and_influx_off_skips_it(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATs')
+    make_voyage(tmp_path, 'VOYAGE01')
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
     on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O'}
-    common = ['run', '--voyage', '202627VSATs', '--products', 'waves', '--now', '2026-11-27T19:45:00Z']
+    common = ['run', '--voyage', 'VOYAGE01', '--products', 'waves', '--now', '2026-11-27T19:45:00Z']
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, output={'root': str(tmp_path), 'influx': on})
     monkeypatch.setattr(si, 'from_config', lambda c: FakeInflux(fail='down'))
     assert cli.main(common + ['--config', cfg]) == 0 and 'influx error: down' in capsys.readouterr().out
@@ -193,27 +193,27 @@ def test_main_exit_code_ignores_influx_and_influx_off_skips_it(tmp_path, monkeyp
 
 
 def test_backfill_sends_the_existing_csv_rows(tmp_path, monkeypatch, capsys):
-    vdir = make_voyage(tmp_path, '202627VSATs')
+    vdir = make_voyage(tmp_path, 'VOYAGE01')
     folder = str(vdir / OUT_DIRNAME)
     NOW = dt.datetime(2026, 11, 27, 23, 25, tzinfo=UTC)
     append_rows(day_file(folder, 'sea_ice', NOW), SEA_ICE_COLUMNS, [SEA_ICE])
     append_rows(day_file(folder, 'argo', NOW), ARGO_COLUMNS, [ARGO])
     (vdir / OUT_DIRNAME / 'argo' / 'argo_profiles_nearby_notadate.csv').write_text('x\n')      # ignored
     (vdir / OUT_DIRNAME / 'README.txt').write_text('x')
-    lines = si.backfill_lines(folder, '202627VSATs', registry.FILES)
+    lines = si.backfill_lines(folder, 'VOYAGE01', registry.FILES)
     assert sorted(parse(l)[0] for l in lines) == ['argo_profiles', 'sea_ice']
     influx = FakeInflux()
     monkeypatch.setattr(si, 'from_config', lambda c: influx)
     cfg = write_config(tmp_path)
-    rc = cli.main(['backfill', '--config', cfg, '--voyage', '202627VSATs'])
+    rc = cli.main(['backfill', '--config', cfg, '--voyage', 'VOYAGE01'])
     assert rc == 0 and len(influx.lines) == 2 and '2 point(s)' in capsys.readouterr().out
 
 
 def test_backfill_without_a_token_fails_but_a_dry_run_does_not(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATs')
+    make_voyage(tmp_path, 'VOYAGE01')
     monkeypatch.setattr(si, 'from_config', lambda c: None)
     on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O'}
-    args = ['backfill', '--config', write_config(tmp_path, output={'root': str(tmp_path), 'influx': on}), '--voyage', '202627VSATs']
+    args = ['backfill', '--config', write_config(tmp_path, output={'root': str(tmp_path), 'influx': on}), '--voyage', 'VOYAGE01']
     assert cli.main(args) == 1 and 'INFLUX_TOKEN' in capsys.readouterr().out
     assert cli.main(args + ['--dry-run']) == 0
 
@@ -267,23 +267,23 @@ def test_a_missing_config_file_is_exit_2_with_a_message(tmp_path, capsys):
 
 
 def test_the_backfill_message_names_what_is_wrong(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATs')
+    make_voyage(tmp_path, 'VOYAGE01')
     monkeypatch.delenv('MY_TOKEN', raising=False)
     off = write_config(tmp_path)
-    assert cli.main(['backfill', '--config', off, '--voyage', '202627VSATs']) == 1
+    assert cli.main(['backfill', '--config', off, '--voyage', 'VOYAGE01']) == 1
     assert 'output.influx.enabled' in capsys.readouterr().out
     on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
     cfg = write_config(tmp_path, output={'root': str(tmp_path), 'influx': on})
-    assert cli.main(['backfill', '--config', cfg, '--voyage', '202627VSATs']) == 1
+    assert cli.main(['backfill', '--config', cfg, '--voyage', 'VOYAGE01']) == 1
     assert 'MY_TOKEN is not set' in capsys.readouterr().out
 
 
 def test_run_says_so_when_influx_is_on_but_its_token_variable_is_empty(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATs')
+    make_voyage(tmp_path, 'VOYAGE01')
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
     on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, output={'root': str(tmp_path), 'influx': on})
-    common = ['run', '--config', cfg, '--voyage', '202627VSATs', '--now', '2026-11-27T19:45:00Z']
+    common = ['run', '--config', cfg, '--voyage', 'VOYAGE01', '--now', '2026-11-27T19:45:00Z']
     for value in (None, ''):
         if value is None:
             monkeypatch.delenv('MY_TOKEN', raising=False)
@@ -299,12 +299,12 @@ def test_run_says_so_when_influx_is_on_but_its_token_variable_is_empty(tmp_path,
 
 
 def test_a_skipped_influx_is_not_counted_as_a_product_result(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATs')
+    make_voyage(tmp_path, 'VOYAGE01')
     fake_products(monkeypatch, bad=['waves'])
     monkeypatch.delenv('MY_TOKEN', raising=False)
     on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, output={'root': str(tmp_path), 'influx': on})
-    assert cli.main(['run', '--config', cfg, '--voyage', '202627VSATs', '--now', '2026-11-27T19:45:00Z']) == 1
+    assert cli.main(['run', '--config', cfg, '--voyage', 'VOYAGE01', '--now', '2026-11-27T19:45:00Z']) == 1
     assert 'influx skipped' in capsys.readouterr().out
 
 
@@ -339,7 +339,7 @@ def test_the_summary_line_warns_once_per_redirect_to_another_host(tmp_path, monk
 
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': product})
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}})
-    assert cli.main(['run', '--config', cfg, '--voyage', '202627VSATS', '--now', '2026-11-27T19:45:00Z']) == 0
+    assert cli.main(['run', '--config', cfg, '--voyage', 'VOYAGE01', '--now', '2026-11-27T19:45:00Z']) == 0
     out = capsys.readouterr().out
     assert out.count('warning: old.example redirected to new.example; the data source may have moved') == 1
     assert 'downloaded' in out

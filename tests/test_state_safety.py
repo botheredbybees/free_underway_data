@@ -9,11 +9,11 @@ from free_underway_data import cli, registry
 from test_cli import LEGACY_CSV, OUT_DIRNAME, fake_products, make_voyage, write_config
 
 nonroot = pytest.mark.skipif(os.geteuid() == 0, reason="root can write to a read-only folder")
-RUN = ['run', '--voyage', '202627VSATS', '--now', '2026-11-27T19:45:00Z']
+RUN = ['run', '--voyage', 'VOYAGE01', '--now', '2026-11-27T19:45:00Z']
 
 
 def setup_run(tmp_path, monkeypatch, state_file):
-    make_voyage(tmp_path, '202627VSATS')
+    make_voyage(tmp_path, 'VOYAGE01')
     fake_products(monkeypatch, ok=['waves'])
     calls = []
     inner = registry.PRODUCTS['waves']
@@ -22,7 +22,7 @@ def setup_run(tmp_path, monkeypatch, state_file):
 
 
 def csv_files(tmp_path):
-    return sorted((tmp_path / '202627VSATS' / OUT_DIRNAME).rglob('*.csv'))
+    return sorted((tmp_path / 'VOYAGE01' / OUT_DIRNAME).rglob('*.csv'))
 
 
 # --- (1) a state file that cannot be saved ------------------------------------------------------------------------
@@ -58,7 +58,7 @@ def test_a_save_that_fails_with_a_full_disk_is_the_same_warning(tmp_path, monkey
 
 
 def test_the_exit_code_is_still_1_when_nothing_worked_and_the_state_could_not_be_saved(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATS')
+    make_voyage(tmp_path, 'VOYAGE01')
     fake_products(monkeypatch, bad=['waves'])
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, state_file=str(tmp_path / 'state.json'))
     monkeypatch.setattr(cli, 'save_state', lambda p, s: (_ for _ in ()).throw(PermissionError(13, 'Permission denied', p)))
@@ -111,7 +111,7 @@ def test_the_lock_is_released_at_the_end_of_a_run_and_made_in_a_new_folder(tmp_p
 def test_the_lock_is_released_when_a_run_ends_in_an_error(tmp_path, monkeypatch, capsys):
     state_file = tmp_path / 'state.json'
     cfg, _ = setup_run(tmp_path, monkeypatch, state_file)
-    late = ['run', '--voyage', '202627VSATS', '--now', '2026-11-28T09:00:00Z', '--config', cfg]   # stale position: exit 1
+    late = ['run', '--voyage', 'VOYAGE01', '--now', '2026-11-28T09:00:00Z', '--config', cfg]   # stale position: exit 1
     assert cli.main(late) == 1
     os.close(hold(str(state_file) + '.lock'))
 

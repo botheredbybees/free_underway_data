@@ -23,11 +23,11 @@ class JsonResp:
 
 
 def test_current_voyage_reads_the_cruise_id_object():
-    get = lambda url, timeout: JsonResp('{"cruiseID":"202627010"}')
-    assert current_voyage(URL, get=get) == '202627010'
+    get = lambda url, timeout: JsonResp('{"cruiseID":"123456789"}')
+    assert current_voyage(URL, get=get) == '123456789'
 
 
-@pytest.mark.parametrize('answer', ['"202627010"', '{"cruiseID":""}', '{"cruiseID":"a/b"}', '{"cruise":"x"}', 'not json',
+@pytest.mark.parametrize('answer', ['"123456789"', '{"cruiseID":""}', '{"cruiseID":"a/b"}', '{"cruise":"x"}', 'not json',
                                     '{"cruiseID":null}', '{"cruiseID":123}'])
 def test_current_voyage_refuses_an_answer_that_is_not_a_voyage_id(answer):
     get = lambda url, timeout: JsonResp(answer)

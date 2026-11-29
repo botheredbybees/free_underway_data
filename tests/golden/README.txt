@@ -41,7 +41,8 @@ Inputs
   Sea ice               The Bremen file is not recorded: a synthetic polar-stereographic grid (noisy ice around the ship, a land block) is
                         written for each implementation into its own cache directory, under the name of the day before `now`.
   Copernicus            `cmems_open` is replaced on both implementations by the same fake dataset per dataset ID.
-  Position              Both read the same one-row underwaymerger/uwy_data_1min_resolution.csv, five minutes before `now`.
+  Position              Both read the same one-row position CSV, five minutes before `now` (it sits at the relative path the legacy script
+                        reads, fixtures.POSITION_FILE).
   Argo limits           ARGO_MAX_NEW_PER_RUN and ARGO_BGC_MAX_NEW_PER_RUN are set to 3 and 2 on both implementations, so only a few
                         profiles have their levels fetched and the recording stays small.
 

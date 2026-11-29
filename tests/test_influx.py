@@ -48,9 +48,9 @@ SEA_ICE = {'run_time_utc': '2026-11-27T23:24:02Z', 'ship_time_utc': '2026-11-27T
 
 
 def test_position_product_line():
-    m, tags, fields, ns = parse(si.line_for_row('sea_ice', SEA_ICE, '202627VSATs'))
+    m, tags, fields, ns = parse(si.line_for_row('sea_ice', SEA_ICE, 'VOYAGE01'))
     assert m == 'sea_ice' and ns == SHIP_NS
-    assert tags == {'voyage': '202627VSATs', 'dataset': 'asi-AMSR2-s3125-v5.4'}
+    assert tags == {'voyage': 'VOYAGE01', 'dataset': 'asi-AMSR2-s3125-v5.4'}
     assert fields['ice_edge_distance_km'] == '2249.9' and fields['ship_latitude'] == '-42.88302'
     assert fields['product_valid_date'] == '"2026-11-26"' and fields['product_age_days'] == '1.98'
     assert 'sea_ice_concentration_pct' not in fields          # empty in the CSV: left out, not written as 0
@@ -60,9 +60,9 @@ def test_a_position_product_with_no_value_at_the_ship_is_not_stored():
     row = {'ship_time_utc': '2026-11-27T23:20:00Z', 'ship_latitude': '-42.88', 'ship_longitude': '147.34',
            'product_valid_time_utc': '2026-11-27T21:00:00Z', 'product_age_days': '0.1', 'sig_wave_height_m': '',
            'mean_wave_direction_from_deg': ''}
-    assert si.line_for_row('waves', row, '202627VSATs') is None
+    assert si.line_for_row('waves', row, 'VOYAGE01') is None
     row['sig_wave_height_m'] = '1.2'
-    assert 'sig_wave_height_m=1.2' in si.line_for_row('waves', row, '202627VSATs')
+    assert 'sig_wave_height_m=1.2' in si.line_for_row('waves', row, 'VOYAGE01')
 
 
 def test_int_and_string_fields_have_their_line_protocol_types():
@@ -93,9 +93,9 @@ ARGO = {'first_seen_utc': '2026-11-27T23:24:02Z', 'platform_number': '5905558', 
 
 
 def test_argo_profile_line_is_stamped_with_the_profile_time():
-    m, tags, fields, ns = parse(si.line_for_row('argo', ARGO, '202627VSATs'))
+    m, tags, fields, ns = parse(si.line_for_row('argo', ARGO, 'VOYAGE01'))
     assert m == 'argo_profiles' and ns == PROFILE_NS
-    assert tags == {'voyage': '202627VSATs', 'dataset': 'ArgoFloats', 'platform_number': '5905558', 'platform_type': 'ARVOR',
+    assert tags == {'voyage': 'VOYAGE01', 'dataset': 'ArgoFloats', 'platform_number': '5905558', 'platform_type': 'ARVOR',
                     'wmo_inst_type': '844', 'data_mode': 'A'}
     assert fields['cycle_number'] == '104i' and fields['temp_degC'] == '15.718' and fields['temp_qc'] == '"1"'
     assert fields['distance_km'] == '170.3' and fields['first_seen_utc'] == '"2026-11-27T23:24:02Z"'
@@ -134,23 +134,23 @@ class FakePost:
 def test_write_sends_batches_to_the_bucket_and_counts_the_points(monkeypatch):
     monkeypatch.setattr(si, 'BATCH', 2)
     post = FakePost()
-    n = si.Influx('http://x:8086/', 'AADC', 'satellite_context', 'SECRET', post).write(['a', 'b', 'c'])
+    n = si.Influx('http://x:8086/', 'MYORG', 'satellite_context', 'SECRET', post).write(['a', 'b', 'c'])
     assert n == 3 and len(post.calls) == 2
     url, params, headers, data = post.calls[0]
-    assert url == 'http://x:8086/api/v2/write' and params == {'org': 'AADC', 'bucket': 'satellite_context', 'precision': 'ns'}
+    assert url == 'http://x:8086/api/v2/write' and params == {'org': 'MYORG', 'bucket': 'satellite_context', 'precision': 'ns'}
     assert data == b'a\nb\n' and post.calls[1][3] == b'c\n'
 
 
 def test_write_errors_never_contain_the_token():
     for post in (FakePost(status=404, text='bucket not found'), FakePost(exc=requests.ConnectionError('SECRET refused'))):
         with pytest.raises(si.InfluxError) as e:
-            si.Influx('http://x:8086', 'AADC', 'b', 'SECRET', post).write(['a'])
+            si.Influx('http://x:8086', 'MYORG', 'b', 'SECRET', post).write(['a'])
         assert 'SECRET' not in str(e.value)
     with pytest.raises(si.InfluxError, match='404'):
-        si.Influx('http://x:8086', 'AADC', 'b', 'SECRET', FakePost(status=404, text='bucket not found')).write(['a'])
+        si.Influx('http://x:8086', 'MYORG', 'b', 'SECRET', FakePost(status=404, text='bucket not found')).write(['a'])
 
 
-def make_voyage(tmp_path, voyage='202627VSATs'):
+def make_voyage(tmp_path, voyage='VOYAGE01'):
     v = tmp_path / voyage
     (v / 'underwaymerger').mkdir(parents=True)
     (v / 'underwaymerger' / 'uwy_data_1min_resolution.csv').write_text(
@@ -178,7 +178,7 @@ def test_run_writes_the_csv_and_the_points(tmp_path, monkeypatch):
     vdir = make_voyage(tmp_path)
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
     influx = FakeInflux()
-    res = run(NOW, '202627VSATs', str(tmp_path), ['waves'], {}, influx=influx, position=POSITION)
+    res = run(NOW, 'VOYAGE01', str(tmp_path), ['waves'], {}, influx=influx, position=POSITION)
     assert res['waves'].startswith('ok') and res['influx'] == 'ok: 1 point(s)'
     assert parse(influx.lines[0])[0] == 'waves' and 'sig_wave_height_m=1.2' in influx.lines[0]
     assert (vdir / OUT_DIRNAME / 'copernicus_marine' / 'waves').exists()
@@ -188,7 +188,7 @@ def test_an_influx_failure_is_reported_and_keeps_the_csv_rows(tmp_path, monkeypa
     vdir = make_voyage(tmp_path)
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
     state = {}
-    res = run(NOW, '202627VSATs', str(tmp_path), ['waves'], state, influx=FakeInflux(fail='bucket gone'), position=POSITION)
+    res = run(NOW, 'VOYAGE01', str(tmp_path), ['waves'], state, influx=FakeInflux(fail='bucket gone'), position=POSITION)
     assert res['waves'].startswith('ok') and res['influx'] == 'error: bucket gone'
     assert state['status']['influx']['error'] == 'bucket gone'
     assert list((vdir / OUT_DIRNAME / 'copernicus_marine' / 'waves').glob('*.csv'))
@@ -198,14 +198,14 @@ def test_dry_run_counts_the_points_and_writes_none(tmp_path, monkeypatch):
     make_voyage(tmp_path)
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
     influx = FakeInflux()
-    res = run(NOW, '202627VSATs', str(tmp_path), ['waves'], {}, dry_run=True, influx=influx, position=POSITION)
+    res = run(NOW, 'VOYAGE01', str(tmp_path), ['waves'], {}, dry_run=True, influx=influx, position=POSITION)
     assert res['influx'] == '1 point(s) would be written' and influx.lines == []
 
 
 def test_without_a_writer_nothing_changes(tmp_path, monkeypatch):
     make_voyage(tmp_path)
     monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
-    assert 'influx' not in run(NOW, '202627VSATs', str(tmp_path), ['waves'], {}, position=POSITION)
+    assert 'influx' not in run(NOW, 'VOYAGE01', str(tmp_path), ['waves'], {}, position=POSITION)
 
 
 def test_the_token_line_of_the_env_file_is_loaded_and_other_influx_lines_are_not(tmp_path, monkeypatch):
@@ -224,9 +224,9 @@ DRIFTER = {'first_seen_utc': '2026-11-27T20:25:00Z', 'ship_time_utc': '2026-11-2
 
 
 def test_drifter_line_is_stamped_with_the_observation_time_and_tagged_by_buoy():
-    m, tags, fields, ns = parse(si.line_for_row('drifters', DRIFTER, '202627VSATs'))
+    m, tags, fields, ns = parse(si.line_for_row('drifters', DRIFTER, 'VOYAGE01'))
     assert m == 'drifters' and ns == int(dt.datetime(2026, 11, 27, 18, 0, tzinfo=UTC).timestamp()) * 1_000_000_000
-    assert tags == {'voyage': '202627VSATs', 'dataset': 'OSMC_flattened', 'platform_code': '4804064'}
+    assert tags == {'voyage': 'VOYAGE01', 'dataset': 'OSMC_flattened', 'platform_code': '4804064'}
     assert fields['sst_degC'] == '15.3' and fields['latitude'] == '-44.01' and fields['distance_km'] == '90.5'
     assert fields['country'] == '"UNITED STATES"' and 'slp_hPa' not in fields
 
@@ -235,7 +235,7 @@ def test_drifters_are_in_the_backfill(tmp_path):
     vdir = make_voyage(tmp_path)
     folder = str(vdir / OUT_DIRNAME)
     append_rows(day_file(folder, 'drifters', NOW), DRIFTER_COLUMNS, [DRIFTER])
-    lines = si.backfill_lines(folder, '202627VSATs', FILES)
+    lines = si.backfill_lines(folder, 'VOYAGE01', FILES)
     assert [parse(l)[0] for l in lines] == ['drifters']
 
 
@@ -261,9 +261,9 @@ def test_escape_tag_escapes_backslash_comma_equals_and_space_and_turns_a_number_
 
 def test_an_arctic_sea_ice_point_carries_the_arctic_dataset_tag_and_an_antarctic_one_the_antarctic_tag():
     arctic = dict(SEA_ICE, source='Bremen AMSR2 3.125 km v5.4 (Arctic grid)', ship_latitude='78.5')
-    _, tags, _, _ = parse(si.line_for_row('sea_ice', arctic, '202627VSATs'))
-    assert tags == {'voyage': '202627VSATs', 'dataset': 'asi-AMSR2-n3125-v5.4'}
-    _, tags, _, _ = parse(si.line_for_row('sea_ice', SEA_ICE, '202627VSATs'))
+    _, tags, _, _ = parse(si.line_for_row('sea_ice', arctic, 'VOYAGE01'))
+    assert tags == {'voyage': 'VOYAGE01', 'dataset': 'asi-AMSR2-n3125-v5.4'}
+    _, tags, _, _ = parse(si.line_for_row('sea_ice', SEA_ICE, 'VOYAGE01'))
     assert tags['dataset'] == 'asi-AMSR2-s3125-v5.4'
-    _, tags, _, _ = parse(si.line_for_row('sea_ice', {k: v for k, v in arctic.items() if k != 'source'}, '202627VSATs'))
+    _, tags, _, _ = parse(si.line_for_row('sea_ice', {k: v for k, v in arctic.items() if k != 'source'}, 'VOYAGE01'))
     assert tags['dataset'] == 'asi-AMSR2-s3125-v5.4'                 # an old file without the column is Antarctic

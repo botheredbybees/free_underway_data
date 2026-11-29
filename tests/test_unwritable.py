@@ -8,12 +8,12 @@ from free_underway_data import cli, registry, runner
 from test_cli import LEGACY_CSV, OUT_DIRNAME, fake_products, make_voyage, write_config
 
 pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root can write to a read-only folder")
-RUN = ['run', '--voyage', '202627VSATS', '--now', '2026-11-27T19:45:00Z']
+RUN = ['run', '--voyage', 'VOYAGE01', '--now', '2026-11-27T19:45:00Z']
 
 
 @pytest.fixture
 def readonly_voyage(tmp_path, monkeypatch):
-    vdir = make_voyage(tmp_path, '202627VSATS')
+    vdir = make_voyage(tmp_path, 'VOYAGE01')
     fake_products(monkeypatch, ok=['waves'])
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}})
     vdir.chmod(0o555)                          # read-only BEFORE the sidecar folder exists
@@ -39,7 +39,7 @@ def test_a_dry_run_warns_and_still_exits_0(readonly_voyage, capsys):
 
 
 def test_a_write_that_fails_part_way_is_the_same_clean_error(tmp_path, monkeypatch, capsys):
-    make_voyage(tmp_path, '202627VSATS')
+    make_voyage(tmp_path, 'VOYAGE01')
     fake_products(monkeypatch, ok=['waves'])
     cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}})
 

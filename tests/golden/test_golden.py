@@ -1,7 +1,7 @@
 """The package writes the legacy job's CSV files, InfluxDB lines and state byte for byte.
 
 Skipped unless LEGACY_SIDECAR_DIR names the directory holding satellite_and_argo_sidecars.py. This test is the gate for ever
-switching the ship's job to the package. Recorded server answers and a fixed `now` and position (responses/meta.json) go to
+moving a ship's job from the legacy script to the package. Recorded server answers and a fixed `now` and position (responses/meta.json) go to
 both implementations; sea ice uses a synthetic grid and the Copernicus products a fake dataset (see fixtures.py).
 
 ONE DOCUMENTED DIVERGENCE (2026-11-29, final review I7): the VIIRS chlorophyll dataset moved, the legacy script still asks the old

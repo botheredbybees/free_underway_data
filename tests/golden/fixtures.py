@@ -17,7 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 RESPONSES = HERE / "responses"
 VOYAGE = "GOLD01"
-POSITION_FILE = "underwaymerger/uwy_data_1min_resolution.csv"
+POSITION_FILE = "underwaymerger/uwy_data_1min_resolution.csv"       # the relative path the legacy script reads its position from
 # The legacy and the package read these module globals at call time; setting both keeps the recorded data small.
 MAX_NEW_ARGO, MAX_NEW_ARGO_BGC = 3, 2
 # One order for both implementations (the InfluxDB line list is compared in order).
@@ -115,7 +115,7 @@ class RecordedNet:
 # --- ship position -----------------------------------------------------------------------------------------------------
 
 def write_position_csv(voyage_dir, now, lat, lon):
-    """The one-row underway merger file both implementations read: a few minutes before `now`, with a decoy latitude column."""
+    """The one-row position CSV both implementations read: a few minutes before `now`, with a decoy latitude column."""
     path = Path(voyage_dir) / POSITION_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     when = (now - dt.timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M")
