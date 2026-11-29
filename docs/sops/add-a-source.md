@@ -74,7 +74,7 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
    ```
    ........................................................................ [ 22%]
    ...
-   358 passed, 11 skipped, 14 deselected in 64.18s (0:01:04)
+   364 passed, 11 skipped, 14 deselected in 68.51s (0:01:08)
    ```
 
    (Your numbers will be higher, because tests are added over time.) If it does not pass now, stop and fix that first.
@@ -202,7 +202,8 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
    ```
 
    The product does not exist yet as far as the rest of the tool is concerned: nothing runs it, no file layout, no documentation, and the
-   whole suite still passes. That is why steps 4 to 9 matter: **forgetting a place is not always noticed.**
+   whole suite still passes (the registration tests only look at products the tool already lists). That is why steps 4 to 9 matter:
+   most forgotten places are caught by a test, but not all of them (the table in "If it goes wrong" says which).
 
 4. Register the product. Do one place at a time and run the suite after each, so you see which test guards which place. All of
    this is in `src/free_underway_data/`.
@@ -254,14 +255,17 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
       account variables are not set. (Not exercised here; `sst_demo` needs none.)
 
    c. Run the suite. What fails depends on what you left out; the table in "If it goes wrong" lists every test and its message.
-      With a and b and nothing else, everything passes except one document test (the product is not in `docs/products.md`
-      yet): step 8.
+      With a and b and nothing else, the registration tests (`tests/test_registration.py`) now fail, because the product has no
+      InfluxDB description, no NetCDF description and no address for `check` yet (steps 5 to 7), and one document test fails (the
+      product is not in `docs/products.md` yet): step 8.
 
 5. NetCDF. Add what the product's file holds to `src/free_underway_data/sinks/nc_specs.py`: the title, the CSV column with the valid
    time, and one line per variable: `(csv column, variable name, type, units, long_name, standard_name or None, valid_min,
    valid_max)`. Choose the `standard_name` from the CF table (<https://cfconventions.org/standard-names.html>), or `None` when no name fits.
    The valid range is a sanity bound written as an attribute; no value is ever dropped for being outside it. Then add the product to the
-   `COLUMNS` table of the CF-checker test, which runs `cfchecks` on a file built from your columns.
+   `COLUMNS` table of the CF-checker test, which runs `cfchecks` on a file built from your columns. A product with no description here
+   gets no NetCDF file (a run says `netcdf ok: 0 file(s)` for it); `tests/test_registration.py::test_every_product_has_a_netcdf_description`
+   fails with `sinks/nc_specs.py TRAJECTORY_SPECS has no entry (and not a profile or drifter product): ['sst_demo']`.
 
    ```diff
    --- a/src/free_underway_data/sinks/nc_specs.py
@@ -295,8 +299,10 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
    fails with `test_every_trajectory_product_has_columns_in_this_test`.
 
 6. InfluxDB. Describe the product's point in `SPEC` in `src/free_underway_data/sinks/influx.py`: the measurement name, the CSV column
-   that holds the time, the tags, constant tags, and which columns are floats, integers and strings. **A product with no entry here
-   sends nothing to InfluxDB, silently, and no existing test fails.**
+   that holds the time, the tags, constant tags, and which columns are floats, integers and strings. A product with no entry here
+   sends nothing to InfluxDB, with no message; `tests/test_registration.py::test_every_file_family_has_an_influx_description` fails
+   with `sinks/influx.py SPEC has no entry for: ['sst_demo']` (it looks at every file family in `registry.FILES`, so it fails once
+   step 4b is done and until this step is).
 
    ```diff
    --- a/src/free_underway_data/sinks/influx.py
@@ -309,7 +315,10 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
    ```
 
 7. The `check` command probes each product's server with a short request and prints `ok` or `unreachable`. Add the server's address to
-   `SOURCE_URLS` in `src/free_underway_data/cli.py` (for an account-only product leave it out, as the Copernicus products do).
+   `SOURCE_URLS` in `src/free_underway_data/cli.py` (for an account-only product leave it out, as the Copernicus products do: it is
+   then in `registry.NEEDS_ACCOUNT`). Without it `check` prints no line for the product, and
+   `tests/test_registration.py::test_every_product_that_needs_no_account_is_probed_by_check` fails with
+   `cli.SOURCE_URLS has no server address for: ['sst_demo']`.
 
    ```diff
    --- a/src/free_underway_data/cli.py
@@ -396,10 +405,12 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
    After editing, `.venv/bin/pytest tests/test_docs.py tests/test_sops.py -q` must pass (the command line examples you write are
    parsed by the real parser).
 
-9. Add the tests that guard what no existing test guards. Three places can be forgotten without any test failing (the NetCDF
-   description, the InfluxDB description and the `check` probe, steps 5 to 7), so the example has tests that fail when one is
-   missing. Copy them as well (they cannot pass before the registration, so they are kept in a file that `pytest` does not collect
-   from `examples/`):
+9. Add the tests of what the product does. That the product is registered in the InfluxDB description, the NetCDF description and the
+   `check` probe (steps 5 to 7) is already checked for every product by `tests/test_registration.py`: it fails by itself, with the
+   name of the missing place, so you do not write a test for that. What it cannot check is what the product *does* once registered.
+   The example has four tests for that (the product's own settings are checked, a row becomes an InfluxDB point, the NetCDF file
+   builds, a whole run from the command line works). They are optional but worth keeping for a real product. They cannot pass before
+   the registration, so they are kept in a file that `pytest` does not collect from `examples/`:
 
    ```bash
    cp examples/add_a_source/registered_check_to_copy.py tests/test_sst_demo_registered.py
@@ -407,8 +418,8 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
    ```
 
    ```
-   ......                                                                   [100%]
-   6 passed in 0.18s
+   ....                                                                     [100%]
+   4 passed in 0.20s
    ```
 
    ```python
@@ -559,7 +570,7 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
     ```
     ........................................................................ [ 93%]
     ...
-    372 passed, 11 skipped, 15 deselected in 54.99s
+    375 passed, 11 skipped, 14 deselected in 58.88s
     ...........                                                              [100%]
     11 passed in 1.41s
     ```
@@ -587,7 +598,7 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
 
 ## How to check it worked
 
-- [ ] `.venv/bin/pytest -q` passes, including `tests/test_<product>.py`, `tests/test_<product>_registered.py`, the CF checker for the new product and the document tests.
+- [ ] `.venv/bin/pytest -q` passes, including `tests/test_registration.py`, `tests/test_<product>.py`, the CF checker for the new product and the document tests.
 - [ ] `grep -rn "<product>" src docs README.md tests` finds the product in every place the table in "If it goes wrong" lists.
 - [ ] The smoke test for the product passes against the real server (`pytest -m network tests/smoke -k <product>`).
 - [ ] A real run with the product turned on gives `<product> ok: 1 row(s)`, a CSV in the expected folder, a NetCDF file the CF checker accepts (0 errors, 0 warnings), and, if InfluxDB is on, points.
@@ -598,30 +609,31 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
 ## If it goes wrong
 
 The registration places and what notices a missing one. This list was made by registering `sst_demo`, then leaving each place out in
-turn and running the whole suite (with the two test files of steps 2 and 9 present):
+turn and running the whole suite (with the test file of step 2 present, and without the optional file of step 9):
 
 | Left out | Existing test that fails | Note |
 |---|---|---|
-| The name in `PRODUCT_NAMES` (`config.py`) | `tests/test_config.py::test_the_registry_names_match_the_config_names`, `tests/test_writer.py::test_every_product_has_a_readme_paragraph` | Without it the product is also refused under `products:` as unknown. |
+| The name in `PRODUCT_NAMES` (`config.py`) | `tests/test_config.py::test_the_registry_names_match_the_config_names`, `tests/test_writer.py::test_every_product_has_a_readme_paragraph`, `tests/test_registration.py::test_the_netcdf_descriptions_name_only_known_products` | Without it the product is also refused under `products:` as unknown. |
 | The function in `registry.PRODUCTS` | `tests/test_config.py::test_the_registry_names_match_the_config_names` | The two lists must have the same names in the same order. |
 | The files in `registry.FILES` | `tests/test_writer.py::test_every_product_has_a_file_layout`, `tests/test_netcdf_cf.py::test_cf_checker_finds_no_errors_or_warnings[sst_demo]` | Without it the CSV would go to a folder named after the product, with no source folder. |
 | The paragraph in `registry.DOCS` | `tests/test_writer.py::test_every_product_has_a_readme_paragraph`, and any test that runs the runner with the product (`KeyError: 'sst_demo'` while writing the README file) | A real run would stop with that error. |
 | The product in `docs/products.md` (its name in backticks) | `tests/test_docs.py::test_every_product_is_described_in_products_md` | Only the name is checked. The rest of that page is by hand. |
-| The description in `nc_specs.TRAJECTORY_SPECS` | `tests/test_netcdf_cf.py::test_every_trajectory_product_has_columns_in_this_test` and `test_cf_checker_finds_no_errors_or_warnings[sst_demo]` | **Only once the product is in `COLUMNS` of that test file** (step 5). If both are missing nothing fails, and a run says `netcdf ok: 0 file(s)` for the product. |
+| The description in `nc_specs.TRAJECTORY_SPECS` | `tests/test_registration.py::test_every_product_has_a_netcdf_description` (message: `sinks/nc_specs.py TRAJECTORY_SPECS has no entry (and not a profile or drifter product): ['sst_demo']`); also `tests/test_netcdf_cf.py::test_every_trajectory_product_has_columns_in_this_test` and `test_cf_checker_finds_no_errors_or_warnings[sst_demo]` when the product is in `COLUMNS` of that file | Argo, Argo BGC and drifters are the only products allowed to have no entry: they are built by their own builders. A run without the entry says `netcdf ok: 0 file(s)` for the product. |
 | The product in `COLUMNS` of `tests/test_netcdf_cf.py` | `tests/test_netcdf_cf.py::test_every_trajectory_product_has_columns_in_this_test` | Only when `nc_specs` has it. |
-| The description in `influx.SPEC` | **none** | `line_for_row` returns nothing for an unknown product: no points, no message. Guarded only by the test of step 9. |
-| The address in `cli.SOURCE_URLS` | **none** | `check` prints no line for the product. Guarded only by the test of step 9. |
+| The description in `influx.SPEC` | `tests/test_registration.py::test_every_file_family_has_an_influx_description` (message: `sinks/influx.py SPEC has no entry for: ['sst_demo']`) | `line_for_row` returns nothing for an unknown product: no points, no message, so this test is the only warning. It looks at every file family in `registry.FILES`. |
+| The address in `cli.SOURCE_URLS` | `tests/test_registration.py::test_every_product_that_needs_no_account_is_probed_by_check` (message: `cli.SOURCE_URLS has no server address for: ['sst_demo']`) | `check` prints no line for the product. A product that needs an account (`registry.NEEDS_ACCOUNT`) is not asked for an address. |
 | The row in the README table, `docs/terms.md`, `docs/sops/operate-and-monitor.md`, `CHANGELOG.md` | **none** | Check them by hand (step 8). |
 | The entry in `tests/smoke/test_live_sources.py` | **none** | The smoke tests are not part of an ordinary run. |
-| `NEEDS_ACCOUNT`, `PRODUCT_KEYS` | not exercised for `sst_demo` | A product that needs an account and is not in `NEEDS_ACCOUNT` gets no warning from `check` when the account is not set. A setting that is not in `PRODUCT_KEYS` is refused as unknown (the test of step 9 shows the message). |
+| `NEEDS_ACCOUNT`, `PRODUCT_KEYS` | not exercised for `sst_demo` | A product that needs an account and is not in `NEEDS_ACCOUNT` gets no warning from `check` when the account is not set, **and** the registration test above then asks for an address in `SOURCE_URLS`. A setting that is not in `PRODUCT_KEYS` is refused as unknown (the optional test of step 9 shows the message). |
 
 | What you see | What to do | Where to look |
 |---|---|---|
 | `ModuleNotFoundError` for the fetcher | The file is not in `src/free_underway_data/sources/`, or `registry.py` imports a different name. | `registry.py`, the first line |
 | The product appears in `check` and `run` but the summary says `error: units are ...` | The source changed a unit or a name, or your stub differs from the real answer. Save a real answer (step 10) and compare. | the saved answer, the fetcher |
 | `error: <host>: ConnectionError` or `HTTP 404` | The address is wrong, or the source has no data for that place (ERDDAP answers 404 for a query with no rows). Decide whether "no data" is a normal answer (return an empty row) or a problem (raise). | `net.py` `Net.get`, the real server's own web page |
-| NetCDF says `ok: 0 file(s)` for the product though the CSV has rows | The product has no entry in `nc_specs.TRAJECTORY_SPECS`. No existing test notices. | `sinks/nc_specs.py`; the registered-check test of step 9 |
-| InfluxDB gets no points for the product | The product has no entry in `influx.SPEC`. No existing test notices. | `sinks/influx.py` |
+| NetCDF says `ok: 0 file(s)` for the product though the CSV has rows | The product has no entry in `nc_specs.TRAJECTORY_SPECS`. The test suite says so: `test_every_product_has_a_netcdf_description` in `tests/test_registration.py`. | `sinks/nc_specs.py` |
+| InfluxDB gets no points for the product | The product has no entry in `influx.SPEC`. The test suite says so: `test_every_file_family_has_an_influx_description` in `tests/test_registration.py`. | `sinks/influx.py` |
+| `check` prints no line for the product | The product has no address in `cli.SOURCE_URLS`. The test suite says so: `test_every_product_that_needs_no_account_is_probed_by_check` in `tests/test_registration.py`. | `cli.py` |
 | `FileNotFoundError` in your test for the CSV path | You hard-coded a folder. Use `writer.day_file(folder, product, now)`: it uses `registry.FILES`, so it is right before and after registration. | `writer.py` |
 | After a new voyage starts, the product lists the same items again as new | A new `state` key is not reset when the voyage changes. The runner empties the three lists it knows (`argo_seen`, `argo_bgc_seen`, `drifter_seen`, in `runner.run`). Add yours there. | `runner.py` |
 | The CF checker reports an error for the new file | Usually a `standard_name` it does not accept. Set it to `None` and keep `long_name` and `units`, with a comment saying why; see `docs/source-cf-names.md`. | `docs/development.md`, `sinks/nc_specs.py` |

@@ -187,9 +187,19 @@ A breaking change must be written in `CHANGELOG.md` under **"Changed"** (what ch
    free_underway_data-0.1.1.tar.gz
    ```
 
-   The build prints a long `SetuptoolsDeprecationWarning` that `project.license` as a TOML table is deprecated and that "By 2027-Feb-18, you
-   need to update your project". It does not fail the build today. It will: change `license = { file = "LICENSE" }` in `pyproject.toml` to a
-   `license = "MIT"` string and `license-files = ["LICENSE"]` in a commit of its own before that date.
+   The build is clean: it prints no warning. The licence is written the current way in `pyproject.toml` (`license = "MIT"` and
+   `license-files = ["LICENSE"]`), and the wheel says so. Check it:
+
+   ```bash
+   unzip -p dist/free_underway_data-0.1.1-py3-none-any.whl '*/METADATA' | grep License
+   ```
+
+   ```
+   License-Expression: MIT
+   License-File: LICENSE
+   ```
+
+   If the build prints a warning, read it before you go on: a warning today can become a failure in a later version of the build tool.
 
    Look inside the wheel: it holds the program and nothing else (no tests, no examples, no data):
 
@@ -327,7 +337,7 @@ A breaking change must be written in `CHANGELOG.md` under **"Changed"** (what ch
 | The wheel contains `tests/` or `examples/` | The package list in `pyproject.toml` (`[tool.setuptools.packages.find]`) picked up a folder it should not. | `pyproject.toml` |
 | `twine check` fails | The README does not render as the package description. Read the message; usually a broken table or a link. | `README.md` |
 | `git tag -a` says `Please tell me who you are` | Git does not know your name and e-mail on this computer: `git config user.name "Your Name"` and `git config user.email "you@example.org"`, then tag again. | `git config --list` |
-| `uv build` prints a long `SetuptoolsDeprecationWarning` about `project.license` | It is a warning now and a failure after 2027-02-18. See step 9. | `pyproject.toml` |
+| `uv build` prints a `SetuptoolsDeprecationWarning` | The build was clean when this page was written, so something in `pyproject.toml` has changed since, or the build tool is newer. Read the warning: it names the setting and the date by which it must change. Fix it in a commit of its own. | `pyproject.toml` |
 | `/tmp/fud-release-check/bin/pip: No such file` | An environment made with `uv venv` has no `pip`. Use `uv pip ...` with `--python <environment>/bin/python`, as the steps do. | |
 | The tag is wrong or on the wrong commit (before it was pushed) | `git tag -d vX.Y.Z`, fix, tag again. | `git tag -n` |
 | The tag was pushed with a mistake | Do not move it: people may have installed it. Make the next patch release (X.Y.Z+1) and say so in the changelog. | |

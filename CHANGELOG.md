@@ -27,6 +27,9 @@ The first release.
 - Standard operating procedures for a ship's data officer (`docs/sops/`: install, update, roll back, integrate, send ashore,
   operate, voyage start and end, troubleshoot, credentials, recover, publish) and for maintainers (add a source, add an output,
   release), with two tested worked examples in `examples/`.
+- Registration tests (`tests/test_registration.py`): the suite fails, and names the missing place, when a product is not in the InfluxDB
+  descriptions (`sinks/influx.py`), not in the NetCDF descriptions (`sinks/nc_specs.py`, except Argo, Argo BGC and drifters, which have
+  their own builders) or, for a product that needs no account, not among the addresses `check` probes (`cli.py`).
 - Tests: the unit suite, golden tests that compare the CSV output with the script this tool grew out of (they skip unless
   `LEGACY_SIDECAR_DIR` is set), a CF-checker test of every NetCDF product, and a weekly smoke test against the real servers
   (`pytest -m network tests/smoke`, run by `.github/workflows/smoke.yml`).
@@ -50,5 +53,5 @@ The first release.
   observations already seen, so the next normal run lists them again as new rows. Use a separate state file for such a run.
 - A state file that cannot be read is treated as lost without a message, and `check` ends with exit code 0 even when a data
   server did not answer (it prints `unreachable` for it).
-- A package built from the source (the wheel and the source archive) holds the program and its tests, not the documents or the
-  `examples/` folder (the fake ship, the example configurations). Those are in the repository.
+- A package built from the source holds the program (the wheel) or the program and its tests (the source archive), and neither holds
+  the documents or the `examples/` folder (the fake ship, the example configurations). Those are in the repository.

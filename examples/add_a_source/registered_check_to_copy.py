@@ -1,15 +1,17 @@
-"""Checks that only pass once `sst_demo` is registered in every place (see docs/sops/add-a-source.md, step 8).
+"""Tests of what `sst_demo` does once it is registered (see docs/sops/add-a-source.md, step 9). They are optional.
 
 This file is NOT collected by pytest here (its name does not start with `test_`). Copy it to tests/test_sst_demo_registered.py.
-It exists because three places can be forgotten without any existing test failing: the NetCDF description, the InfluxDB
-description and the check-command probe. Each test below fails if its place is missing.
+That a product is registered at all is checked for every product by tests/test_registration.py (the InfluxDB description, the
+NetCDF description and the address `check` probes), so none of the tests below is the guard for a forgotten place. They show what
+the registered product does: its settings are checked, a row becomes an InfluxDB point, the NetCDF file builds, and a whole run
+from the command line works.
 """
 import datetime as dt
 
 import pytest
 import yaml
 
-from free_underway_data import cli, registry, runner
+from free_underway_data import cli, runner
 from free_underway_data.config import ConfigError, load_config
 from free_underway_data.sinks import influx, netcdf
 from free_underway_data.sources.sst_demo import fetch_sst_demo
@@ -49,14 +51,6 @@ def test_the_product_is_a_known_product_and_its_options_are_checked(tmp_path):
     assert list(load_config(config(tmp_path)).products) == ["sst_demo"]
     with pytest.raises(ConfigError, match=r"products\.sst_demo\.box_deg is not a known setting"):
         load_config(config(tmp_path, sst_demo={"box_deg": 1}))
-
-
-def test_the_readme_describes_the_product():
-    assert "example_erddap/sst_demo/" in registry.readme_text(["sst_demo"], influx_enabled=False)
-
-
-def test_the_check_command_probes_the_source():
-    assert "sst_demo" in cli.SOURCE_URLS
 
 
 def test_the_influx_description_turns_the_row_into_a_point():

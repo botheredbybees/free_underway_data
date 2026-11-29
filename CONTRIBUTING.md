@@ -23,7 +23,8 @@ has the same steps and what to expect.
 ```
 
 This runs the unit tests, the tests of the documents (every `free-underway-data` command written in the docs must be accepted
-by the real command line, every link must resolve, every SOP must follow the template) and the two worked examples in
+by the real command line, every link must resolve, every SOP must follow the template), the registration tests (a product missing
+from the InfluxDB descriptions, the NetCDF descriptions or the addresses `check` probes fails the suite and is named) and the two worked examples in
 `examples/`. It needs no internet and no account. Three more suites are run on request:
 
 | Suite | Command | When |
