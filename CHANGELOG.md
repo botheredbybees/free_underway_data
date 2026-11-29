@@ -59,10 +59,12 @@ The first release.
   (and, after the second review, exits 1: see below). A real `run` also takes a lock on `<state_file>.lock`: a run that starts while another uses the same
   state file prints `another run is already using <path>; nothing done` and exits 0. `check` reports
   `state file <path>: its folder is writable` or `... is NOT writable` (exit 1).
-- Argo and drifter searches near a pole missed records inside the radius, because the longitude half-width, computed from the
-  cosine of the latitude, explodes or is capped there. When the search circle reaches 89.5 degrees of latitude the whole longitude
-  range (-180 to 180) is asked for, and the great-circle distance filter keeps what is inside the radius. Queries at lower latitudes
-  are unchanged.
+- Argo and drifter searches at high latitude missed records inside the radius. Below 70 degrees of latitude the query is
+  unchanged (longitude half-width `radius / (111.2 cos latitude)`). From 70 degrees the longitude half-width is the exact one for a
+  circle on a sphere, `asin(sin(radius / R) / cos(latitude))` (the old formula was too narrow at 80 and 85 degrees: at 80 S a
+  500 km drifter search missed about 6 % of the circle), and the box gets a 0.001 degree pad because the query writes three
+  decimals. When the circle reaches 89.5 degrees of latitude the whole longitude range (-180 to 180) is asked for, because the
+  cosine of the latitude explodes or is capped there, and the great-circle distance filter keeps what is inside the radius.
 - Tests that need no private legacy script now pin three behaviours that only the legacy comparison guarded: the current direction
   (the direction the water flows toward: north 0, east 90, south 180, west 270), the exact CoastWatch search boxes (SST plus or
   minus 0.05 degrees, chlorophyll plus or minus 0.1), and the sea ice hemisphere at the equator (with `hemisphere: both`, exactly
@@ -74,10 +76,6 @@ The first release.
   unit other than `mg m^-3` is refused. MUR (`jplMURSST41`) is still served from `coastwatch.pfeg.noaa.gov` without a redirect.
   A redirect to another host is now followed as before but reported: the run's summary line ends `warning: <host> redirected to
   <host>; the data source may have moved`, once per pair.
-- Argo and drifter searches at high latitude missed records inside the radius: from 70 degrees of latitude the longitude half-width
-  of the search box is now the exact one for a circle on a sphere, `asin(sin(radius / R) / cos(latitude))` (before it was
-  `radius / (111.2 cos latitude)`, too narrow at 80 and 85 degrees: at 80 S a 500 km drifter search missed about 6 % of the circle).
-  Below 70 degrees the query is unchanged.
 - A `voyage.source: command` command that ran longer than 30 seconds ended the job with a traceback. It is now reported as
   `nothing written: voyage command timed out after 30 s` (exit 1).
 - A value that comes from a remote server (an Argo platform number, a drifter code) was put into the next query as it was, so a
