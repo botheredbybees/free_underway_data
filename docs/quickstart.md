@@ -259,7 +259,9 @@ The files are rebuilt from the CSV files each time, never added to. A product wi
 crontab -e
 ```
 
-Add this one line at the end (it runs at 17 minutes past every third hour; change the paths to yours). Use the full path to the
+Add this one line at the end (it runs at 17 minutes past every third hour). Change the three paths to yours: type `echo $HOME` to see your
+home folder, and write that in place of `/home/ops`. The command is in the environment folder you made in step 2 (`~/fud-venv/bin/free-underway-data`
+if you used the names on this page). Use the full path to the
 command, because cron does not know about your environment:
 
 ```
@@ -323,7 +325,7 @@ check the voyage name and the `path` of the position file with `check`.
 
 - Run `check` first. It names the part that is wrong.
 - NetCDF files are written under a temporary name and then renamed, so a reader never sees a half-written file.
-- To start a voyage's lists again (Argo and drifters seen), delete the state file named by `state_file`. The next run lists the
+- To start a voyage's lists again (Argo and drifters seen), delete the state file named by `state_file` in your configuration (the default is `~/.local/state/free_underway_data/state.json`). The next run lists the
   profiles in range again, which adds repeated rows to the CSV files. The NetCDF builder keeps one copy of a repeated profile or
   observation.
 - InfluxDB output (optional): `output.influx` in the configuration, with the token in `INFLUX_TOKEN`. `free-underway-data backfill
