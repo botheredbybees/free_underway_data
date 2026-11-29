@@ -38,6 +38,16 @@ The first release.
 
 - Nothing: this is the first release.
 
+### Fixed (found by the final review)
+
+- A position CSV whose last line was cut off in the middle of a number (for example `140.12` of `140.12345`) was accepted and the
+  whole run sampled the wrong place. A line is now used only when the file ends with a newline after it and it has as many cells
+  as the header.
+- The `erddap`, `influx` and `fixed` position sources skipped the range check and the 0 to 360 wrap that the `csv` source had, and
+  a NaN position crashed with a traceback. Every source now goes through one check (finite numbers, latitude -90 to 90, longitude
+  -360 to 360 wrapped into -180 to 180, otherwise "no position"), and a `fixed` position outside those limits is a
+  configuration error.
+
 ### Known limitations
 
 - The four Copernicus Marine products have not been run end to end against the real Copernicus Marine service from this

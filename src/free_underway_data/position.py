@@ -8,17 +8,36 @@ from .errors import NoPosition, NothingToDo
 from .net import HTTP_TIMEOUT, erddap_url, parse_erddap_csv
 
 
+def validate_position(t, lat, lon):
+    """(t, lat, lon) as floats, longitude wrapped into -180..180, or raise NoPosition. Every position source goes through this."""
+    try:
+        flat, flon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        raise NoPosition(f'the position is not a pair of numbers: latitude {lat!r}, longitude {lon!r}')
+    if not (math.isfinite(flat) and math.isfinite(flon)):
+        raise NoPosition(f'the position is not a finite number: latitude {lat!r}, longitude {lon!r}')
+    if abs(flat) > 90:
+        raise NoPosition(f'latitude {flat} is outside -90 to 90')
+    if abs(flon) > 360:
+        raise NoPosition(f'longitude {flon} is outside -360 to 360')
+    if flon > 180.0 or flon < -180.0:
+        flon = ((flon + 180.0) % 360.0) - 180.0
+    return t, flat, flon
+
+
 def read_position(path, now, columns, time_format, max_age_hours=3.0):
     """Last valid (time, lat, lon) in the underway merger 1-minute CSV, or raise NoPosition.
 
-    Only the tail of the file is read. The file is rebuilt in place every hour, so a half-written last line is skipped."""
+    Only the tail of the file is read. The file is rebuilt in place every hour, so its last line may be cut off in the middle of
+    a number: a line is used only if the file ends with a newline after it and it has as many cells as the header."""
     try:
         with open(path, 'rb') as f:
             header = f.readline().decode('utf-8', 'replace').strip().split(',')
             f.seek(0, os.SEEK_END)
             size = f.tell()
-            f.seek(max(size - 65536, 0))
-            tail = f.read().decode('utf-8', 'replace').splitlines()
+            start = max(size - 65536, 0)
+            f.seek(start)
+            text = f.read().decode('utf-8', 'replace')
     except FileNotFoundError:
         raise NothingToDo(f'cannot read {path}: it does not exist yet')
     except OSError as e:
@@ -27,22 +46,23 @@ def read_position(path, now, columns, time_format, max_age_hours=3.0):
         i_t, i_lat, i_lon = (header.index(c) for c in columns)
     except ValueError:
         raise NoPosition(f'{path}: columns {columns} not all in the header')
+    tail = text.splitlines()
+    if tail and not text.endswith(('\n', '\r')):
+        tail.pop()                      # the file does not end with a newline: the last line may be cut off
+    if tail and start > 0:
+        tail.pop(0)                     # the tail began in the middle of a line
     for line in reversed(tail):
         cells = line.split(',')
-        if len(cells) <= max(i_t, i_lat, i_lon):
+        if len(cells) != len(header):
             continue
         try:
             t = dt.datetime.strptime(cells[i_t], time_format).replace(tzinfo=dt.timezone.utc)
-            lat, lon = float(cells[i_lat]), float(cells[i_lon])
-        except ValueError:
-            continue
-        if not (math.isfinite(lat) and math.isfinite(lon)) or abs(lat) > 90 or abs(lon) > 360:
+            _, lat, lon = validate_position(t, cells[i_lat], cells[i_lon])
+        except (ValueError, NoPosition):
             continue
         age = (now - t).total_seconds() / 3600.0
         if age > max_age_hours:
             raise NoPosition(f'newest position in {path} is {age:.1f} h old (limit {max_age_hours} h)')
-        if lon > 180.0 or lon < -180.0:
-            lon = ((lon + 180.0) % 360.0) - 180.0
         return t, lat, lon
     raise NoPosition(f'no valid position in the tail of {path}')
 
@@ -55,7 +75,7 @@ def _fresh(t, lat, lon, now, max_age_hours, where):
     age = (now - t).total_seconds() / 3600.0
     if age > max_age_hours:
         raise NoPosition(f"newest position from {where} is {age:.1f} h old (limit {max_age_hours} h)")
-    return t, float(lat), float(lon)
+    return t, lat, lon
 
 
 def _erddap_reader(cfg, get):
@@ -100,7 +120,16 @@ def _influx_reader(cfg, post, environ):
 
 
 def make_position_reader(cfg, get=None, post=None, environ=os.environ):
-    get, post = get or requests.get, post or requests.post
+    """A function (voyage_dir, now) -> (time, lat, lon) for the configured source. Every source's answer is range-checked."""
+    raw = _raw_reader(cfg, get or requests.get, post or requests.post, environ)
+
+    def read(voyage_dir, now):
+        t, lat, lon = raw(voyage_dir, now)
+        return validate_position(t, lat, lon)
+    return read
+
+
+def _raw_reader(cfg, get, post, environ):
     kind = cfg["source"]
     if kind == "csv":
         c = cfg["columns"]
@@ -110,7 +139,7 @@ def make_position_reader(cfg, get=None, post=None, environ=os.environ):
                                  cfg["time_format"], cfg["max_age_hours"])
         return read
     if kind == "fixed":
-        return lambda voyage_dir, now: (now, float(cfg["latitude"]), float(cfg["longitude"]))
+        return lambda voyage_dir, now: (now, cfg["latitude"], cfg["longitude"])
     if kind == "erddap":
         return _erddap_reader(cfg, get)
     return _influx_reader(cfg, post, environ)

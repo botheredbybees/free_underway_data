@@ -98,6 +98,10 @@ def _check_keys(raw, errors):
                                   "accounts.env_file (see docs/sops/credentials.md)")
 
 
+def _in_range(v, limit):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) <= limit
+
+
 def _need(section, name, keys, errors):
     for k in keys:
         if section.get(k) in (None, ""):
@@ -185,6 +189,11 @@ def load_config(source):
         kind = position["source"]
         _need(position, "position", {"csv": ["path", "columns"], "fixed": ["latitude", "longitude"],
                                      "erddap": ["url", "dataset", "columns"], "influx": ["url", "org", "query"]}[kind], errors)
+        if kind == "fixed":
+            for key, limit in (("latitude", 90), ("longitude", 360)):
+                v = position.get(key)
+                if v is not None and not _in_range(v, limit):
+                    errors.append(f"position.{key} must be a number between -{limit} and {limit}")
         if kind in ("csv", "erddap") and isinstance(position.get("columns"), dict):
             _need(position["columns"], "position.columns", ["time", "latitude", "longitude"], errors)
     _need(output, "output", ["root"], errors)

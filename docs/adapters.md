@@ -45,12 +45,16 @@ overrides the adapter.
 
 `position.source` is one of `csv`, `erddap`, `influx`, `fixed`. In every case the position must be recent. If the newest
 position is older than `max_age_hours` (default 3) the run stops with exit code 1 and writes nothing, because a
-satellite value for a place the ship left hours ago would be misleading.
+satellite value for a place the ship left hours ago would be misleading. Whatever the source, the position must be a pair of
+finite numbers with a latitude of -90 to 90 and a longitude of -360 to 360 (written 0 to 360 or -180 to 180; it is converted to
+-180 to 180). Anything else is "no position" and the run stops with exit code 1.
 
 ### `csv`: the last row of a file
 
-Reads the end of a CSV file (the last 64 KB) and takes the last row that has a valid time, latitude and longitude. A last line
-that is only half written is skipped. Keys:
+Reads the end of a CSV file (the last 64 KB) and takes the last row that has a valid time, latitude and longitude. The file is
+rebuilt in place, so its last line may be cut off in the middle of a number (`140.12` of `140.12345`, which would put the ship in
+the wrong place). The last line is therefore used only when the file ends with a newline, and every line used must have as many
+cells as the header line; otherwise the line before it is used. Keys:
 
 - `path`: the file. `{voyage_dir}` is replaced by `<output.root>/<voyage ID>`.
 - `columns`: the names, in the header line of the file, of the `time`, `latitude` and `longitude` columns.
@@ -63,7 +67,8 @@ Longitudes may be written 0 to 360 or -180 to 180; the tool converts to -180 to 
 
 ### `fixed`: a position you type
 
-`latitude` and `longitude` in decimal degrees, and the time is "now". For trying the tool out. Never use it on a moving ship.
+`latitude` (-90 to 90) and `longitude` (-360 to 360) in decimal degrees, and the time is "now". Numbers outside those limits are a
+configuration error. For trying the tool out. Never use it on a moving ship.
 
 ### `erddap` (experimental): the newest row of an ERDDAP table
 

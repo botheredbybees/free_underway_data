@@ -102,3 +102,137 @@ def test_influx_reader_reads_the_last_row_of_the_annotated_csv():
 
     t, lat, lon = make_position_reader(cfg, post=post, environ={"T": "secret"})("/x", NOW)
     assert (lat, lon) == (-44.5, 150.5) and posted["auth"] == "Token secret" and posted["url"].endswith("/api/v2/query")
+
+
+# --- a position line cut off mid-number is never used (final review C1) -----------------------------------------
+
+HEAD = 'time_utc,latitude_deg,longitude_deg,tsg_temp,sal'
+CUT_COLS = dict(columns=("time_utc", "latitude_deg", "longitude_deg"), time_format="%Y-%m-%d %H:%M")
+
+
+def _raw(tmp_path, text):
+    p = tmp_path / 'pos.csv'
+    p.write_text(text)
+    return p
+
+
+def test_a_last_line_cut_inside_the_longitude_is_not_used(tmp_path):
+    p = _raw(tmp_path, HEAD + '\n2026-11-27 19:40,-60.50000,140.12345,1.2,34.1\n2026-11-27 19:41,-60.50010,140.12')
+    assert read_position(p, NOW, **CUT_COLS)[1:] == (-60.5, 140.12345)      # the complete line before it
+
+
+def test_a_last_line_cut_inside_the_latitude_is_not_used(tmp_path):
+    # longitude first, so the latitude is the last needed cell and a cut inside it still leaves enough cells
+    head = 'time_utc,longitude_deg,latitude_deg,tsg_temp'
+    p = _raw(tmp_path, head + '\n2026-11-27 19:40,140.12345,-60.50000,1.2\n2026-11-27 19:41,140.12350,-6')
+    assert read_position(p, NOW, **CUT_COLS)[1:] == (-60.5, 140.12345)
+    assert read_position(p, NOW, **CUT_COLS)[0].minute == 40
+
+
+def test_a_cut_line_with_all_the_cells_but_a_cut_number_is_not_used(tmp_path):
+    # the reviewer's case: 14 of 140.12345, with the later cells missing and also with them present but cut
+    p = _raw(tmp_path, HEAD + '\n2026-11-27 19:40,-60.50000,140.12345,1.2,34.1\n2026-11-27 19:41,-60.50010,14')
+    assert read_position(p, NOW, **CUT_COLS)[2] == 140.12345
+    p = _raw(tmp_path, HEAD + '\n2026-11-27 19:40,-60.50000,140.12345,1.2,34.1\n2026-11-27 19:41,-60.50010,14,1.2,34')
+    assert read_position(p, NOW, **CUT_COLS)[2] == 140.12345           # all five cells, but the file does not end with a newline
+
+
+def test_a_file_ending_exactly_on_a_newline_still_uses_its_last_line(tmp_path):
+    p = _raw(tmp_path, HEAD + '\n2026-11-27 19:40,-60.50000,140.12345,1.2,34.1\n2026-11-27 19:41,-60.50010,140.12350,1.2,34.1\n')
+    assert read_position(p, NOW, **CUT_COLS)[1:] == (-60.5001, 140.1235)
+
+
+def test_a_file_with_only_a_cut_line_has_no_position(tmp_path):
+    p = _raw(tmp_path, HEAD + '\n2026-11-27 19:41,-60.50010,14')
+    with pytest.raises(NoPosition, match='no valid position'):
+        read_position(p, NOW, **CUT_COLS)
+
+
+def test_a_line_with_the_wrong_number_of_cells_is_skipped(tmp_path):
+    p = _raw(tmp_path, HEAD + '\n2026-11-27 19:40,-60.50000,140.12345,1.2,34.1\n2026-11-27 19:41,-60.50010,140.5,1.2,34.1,extra\n')
+    assert read_position(p, NOW, **CUT_COLS)[1:] == (-60.5, 140.12345)
+
+
+# --- every position source is range-checked (final review I1) ----------------------------------------------------
+
+from free_underway_data.position import validate_position
+from free_underway_data.config import ConfigError, load_config
+
+
+@pytest.mark.parametrize('lat,lon,msg', [(-999, -999, '-999'), (-60.5, 361, '361'), (-95, 10, '-95'), (91, 10, '91'),
+                                         (float('nan'), 10, 'nan'), (10, float('inf'), 'inf'), (None, 10, 'None'), ('x', 10, "'x'")])
+def test_validate_position_refuses_values_that_cannot_be_a_position(lat, lon, msg):
+    with pytest.raises(NoPosition, match=msg.replace('.', r'\.')):
+        validate_position(NOW, lat, lon)
+
+
+def test_validate_position_wraps_the_longitude_and_keeps_good_values():
+    assert validate_position(NOW, '-60.5', '200.25') == (NOW, -60.5, pytest.approx(-159.75))
+    assert validate_position(NOW, 10, 350)[2] == pytest.approx(-10.0)
+    assert validate_position(NOW, 90, -360)[2] == pytest.approx(0.0)
+    assert validate_position(NOW, -60.5, 140.25) == (NOW, -60.5, 140.25)
+
+
+def _erddap_cfg():
+    return {"source": "erddap", "url": "https://e.example/erddap", "dataset": "ship", "max_age_hours": 3.0,
+            "columns": {"time": "time", "latitude": "latitude", "longitude": "longitude"}}
+
+
+def _erddap_get(lat, lon):
+    return lambda url, timeout: Resp(f"time,latitude,longitude\nUTC,a,b\n2026-11-27T19:30:00Z,{lat},{lon}\n")
+
+
+def _influx_cfg():
+    return {"source": "influx", "url": "http://i.example:8086", "org": "O", "token_env": "T", "max_age_hours": 3.0, "query": "q"}
+
+
+def _influx_post(lat, lon):
+    body = f"#datatype,string,long\n,result,table,_time,latitude,longitude\n,_result,0,2026-11-27T19:40:00Z,{lat},{lon}\n"
+    return lambda url, params, headers, json, timeout: Resp(body)
+
+
+def test_erddap_position_is_wrapped_and_range_checked():
+    assert make_position_reader(_erddap_cfg(), get=_erddap_get(-60.5, 200.25))("/x", NOW)[1:] == (-60.5, pytest.approx(-159.75))
+    for lat, lon in ((-999, -999), (-95, 10), (-60, 400)):
+        with pytest.raises(NoPosition):
+            make_position_reader(_erddap_cfg(), get=_erddap_get(lat, lon))("/x", NOW)
+
+
+def test_erddap_nan_position_is_no_position_not_a_crash():
+    for value in ("NaN", "nan", ""):                     # ERDDAP writes a missing value as NaN or an empty cell
+        with pytest.raises(NoPosition):
+            make_position_reader(_erddap_cfg(), get=_erddap_get(value, value))("/x", NOW)
+
+
+def test_influx_position_is_wrapped_and_range_checked():
+    read = lambda lat, lon: make_position_reader(_influx_cfg(), post=_influx_post(lat, lon), environ={"T": "s"})("/x", NOW)
+    assert read(-60.5, 350.0)[1:] == (-60.5, pytest.approx(-10.0))
+    for lat, lon in ((-999, -999), (95, 10), ("NaN", "NaN"), ("", "")):
+        with pytest.raises(NoPosition):
+            read(lat, lon)
+
+
+def test_fixed_position_is_range_checked_at_read_time_too():
+    assert make_position_reader({"source": "fixed", "latitude": -60, "longitude": 200})("/x", NOW)[1:] == (-60.0, pytest.approx(-160.0))
+    with pytest.raises(NoPosition):
+        make_position_reader({"source": "fixed", "latitude": -95, "longitude": 10})("/x", NOW)
+    with pytest.raises(NoPosition):
+        make_position_reader({"source": "fixed", "latitude": float("nan"), "longitude": 10})("/x", NOW)
+
+
+def _fixed_cfg(lat, lon):
+    return {"voyage": {"source": "fixed", "id": "V1"}, "position": {"source": "fixed", "latitude": lat, "longitude": lon},
+            "output": {"root": "/tmp/v"}, "products": {"argo": {}}}
+
+
+def test_a_fixed_position_in_the_config_must_be_numbers_in_range():
+    load_config(_fixed_cfg(-45, 150))
+    load_config(_fixed_cfg(-45.5, 200))
+    for lat, lon, text in ((-95, 10, "position.latitude must be a number between -90 and 90"),
+                           (-45, 361, "position.longitude must be a number between -360 and 360"),
+                           ("south", 10, "position.latitude must be a number between -90 and 90"),
+                           (True, 10, "position.latitude must be a number between -90 and 90"),
+                           (-45, float("nan"), "position.longitude must be a number between -360 and 360"),
+                           (-45, "east", "position.longitude must be a number between -360 and 360")):
+        with pytest.raises(ConfigError, match=text):
+            load_config(_fixed_cfg(lat, lon))
