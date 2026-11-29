@@ -68,6 +68,12 @@ All the keys, with a full configuration for four kinds of ship, are in [the adap
    If it says `Permission denied`, fix the folder's owner or group. The files the tool writes get the permissions of the user's own
    default (typically group-writable, `rw-rw-r--`); other ship staff can read them if the folder allows.
 
+   **The configuration file needs a permission too, and it is a security one.** If you use `voyage.source: command`, the string in the file is run
+   through the shell (`shell=True`) as the job's user at every run, with a 30-second limit ([Adapters](../adapters.md)). So anyone who can write
+   to the configuration file can run commands as that user. Make the file writable only by the user who runs the job (`chmod go-w
+   ~/free_underway_data.yaml`; check with `ls -l`, which must not show a `w` in the group or other columns), and keep it in a folder that only that
+   user can write to.
+
    The tool did not make the voyage folder, and does not do so: someone has to. On many ships the data management system makes it
    when the voyage starts; on others the data officer does by hand ([Voyage start and end](voyage-start-and-end.md)).
 

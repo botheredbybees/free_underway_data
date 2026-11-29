@@ -37,6 +37,12 @@ missing folder means "this voyage has not started": nothing is written and the r
 | `command` | `run` | what a shell command prints on its standard output (leading and trailing blanks removed). The command must finish in 30 seconds and exit 0. Example: `cat /data/current_voyage.txt`. |
 | `date` | nothing | the UTC date of the run, `YYYYMMDD`. For a ship with no voyage names: one folder per day. |
 
+**`command` runs the string through the shell** (Python's `subprocess.run(..., shell=True)`), as the user the job runs as, on every run, with
+a limit of 30 seconds (a longer command ends the run with `nothing written: voyage command timed out after 30 s`, exit 1). So pipes,
+quotes and `$(...)` in the string work, and so does anything else a shell can do. **Whoever can change the configuration file can run commands as the user the job runs as.** Keep the configuration file writable only by that
+user (`chmod 644` or `600`, owned by the user; never group- or world-writable, and not in a folder others can write to), and do not use `command` with a
+string that holds anything you did not write yourself.
+
 `skip_voyages` is a list of voyage IDs that the tool ignores (for example a port period). For a skipped voyage the tool writes
 nothing and exits with code 0. You can also name the voyage on the command line with `--voyage MYVOYAGE01`, which
 overrides the adapter.

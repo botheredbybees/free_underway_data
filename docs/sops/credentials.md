@@ -87,6 +87,11 @@ own terms. Do not share it between people or ships, and do not put it on a share
 
    The first column must read `-rw-------`: only you can read it. The job must run as the user who owns the file.
 
+   The same care applies to the **configuration file**, for a different reason. If it has `voyage.source: command`, its string is run through the
+   shell (`shell=True`) as the job's user at every run (30-second limit; [Adapters](../adapters.md)), so anyone who can write to the configuration file can run
+   commands as that user, and so as someone who can read the account file. The configuration file need not be secret (it holds no
+   password), but it must not be writable by anyone else: `chmod go-w ~/free_underway_data.yaml`.
+
 5. Point the configuration at it (`nano ~/free_underway_data.yaml`):
 
    ```
