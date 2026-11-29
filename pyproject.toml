@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "free_underway_data"
 version = "0.1.0"
 description = "Satellite, model, Argo and drifter context at a ship's position, as CSV and NetCDF sidecars for underway pipelines"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "requests>=2.28", "Pillow>=10", "pyproj>=3.4", "PyYAML>=6"]
 
