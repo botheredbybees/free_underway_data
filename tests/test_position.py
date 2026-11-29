@@ -323,3 +323,15 @@ def test_a_fixed_position_in_the_config_must_be_numbers_in_range():
                            (-45, "east", "position.longitude must be a number between -360 and 360")):
         with pytest.raises(ConfigError, match=text):
             load_config(_fixed_cfg(lat, lon))
+
+
+def test_a_fixed_position_given_as_quoted_numbers_is_accepted_and_still_range_checked():
+    # second review M-3: latitude: "-60" worked before the range check and is now accepted again
+    c = load_config(_fixed_cfg("-60.5", " 200 "))
+    assert make_position_reader(c.position)("/x", NOW)[1:] == (-60.5, pytest.approx(-160.0))
+    for lat, lon, text in (("-95", 10, "position.latitude must be a number"), ("90.5", 10, "position.latitude must be a number"),
+                           (-45, "361", "position.longitude must be a number"), ("nan", 10, "position.latitude must be a number"),
+                           (-45, "inf", "position.longitude must be a number"), ("", 10, "position.latitude must be a number"),
+                           (None, 10, "position.latitude"), ([1], 10, "position.latitude must be a number")):
+        with pytest.raises(ConfigError, match=text):
+            load_config(_fixed_cfg(lat, lon))

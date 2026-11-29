@@ -1,5 +1,6 @@
 """Load and validate the YAML configuration. Every problem is reported at once."""
 import copy
+import math
 import os
 from dataclasses import dataclass, field
 
@@ -101,7 +102,14 @@ def _check_keys(raw, errors):
 
 
 def _in_range(v, limit):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) <= limit
+    """True for a finite number within +-limit; a number written as text ("-60.5") counts, as float() reads it."""
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        return False
+    try:
+        x = float(v)
+    except ValueError:
+        return False
+    return math.isfinite(x) and abs(x) <= limit
 
 
 def _need(section, name, keys, errors):
