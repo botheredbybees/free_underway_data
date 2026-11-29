@@ -23,7 +23,7 @@ You need:
 |---|---|
 | A Linux computer on the ship's network | Tried on an Ubuntu-family system. The tool never changes anything outside its own folders, its output folder, its state file and its cache. |
 | Internet access from that computer | A slow satellite link is fine. See [Integrate with the ship's systems](integrate-with-ship-systems.md) for the proxy setting and for how much is downloaded. |
-| Python 3.10 or newer, or the program `uv` | Step 1 tells you which. |
+| Python 3.10 or newer, or the program `uv` | Step 1 tells you which. Tried on 3.10, 3.11, 3.12 and 3.13; the ship's own copy runs on 3.12. Newer than 3.13 has not been tried (list: [Development](../development.md), "Python and dependency versions"). |
 | About 600 MB of free disk for the program | Measured: 550 MB with everything installed, 150 MB for the minimal install. The data files are extra (about 1 to 3 MB a day). |
 | `cron` (the usual scheduler) | Or systemd timers: step 12 shows both. |
 | A copy of the tool | Either a folder (`~/free_underway_data`) or the address of the GitHub repository. See the table below. |

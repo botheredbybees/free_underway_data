@@ -44,6 +44,30 @@ forgotten registration shows up there. [Add a source](sops/add-a-source.md) walk
 change, including where each registration goes. A test you write should fail when the code it covers is broken: break the code on
 purpose once, see the test fail, then restore it.
 
+## Python and dependency versions
+
+Which versions have been tried (as of 2026-11-29):
+
+| What | Result |
+|---|---|
+| Python 3.10, 3.11, 3.12 and 3.13 on Linux, newest dependencies | The whole test suite passes on each. GitHub runs it on every change (`.github/workflows/tests.yml`). |
+| Python 3.10 with every dependency at the lowest version `pyproject.toml` allows (numpy 1.24.0, netCDF4 1.6.0, requests 2.28.0, pyproj 3.4.0, Pillow 10.0.0, PyYAML 6) | The whole test suite passes. The Copernicus Marine package was not part of this run. |
+| Python 3.12 on a ship's Linux computer (Rocky Linux), all ten products, with the Copernicus account | Works (a trial run beside another job, from 2026-11-29). |
+| Python 3.14 or newer, Python 3.9 or older (the installer refuses it), macOS, Windows | **Not tried.** |
+| A version in between the lowest and the newest of a dependency | Not tried one by one. If a new combination breaks, the tests show it: please open an issue with the output of `pip freeze`. |
+
+Until 0.1.1 the tests had only been run on Python 3.12. On 3.10 the NetCDF files could not be written (see `CHANGELOG.md`).
+
+To repeat the lowest-version run on your own computer:
+
+```
+uv venv --python 3.10 /tmp/fud-low
+uv pip install --python /tmp/fud-low/bin/python --resolution lowest-direct -e '.[dev]'
+/tmp/fud-low/bin/pytest -q
+```
+
+Before a release, look at the four results of the "tests" workflow on GitHub (one for each Python version) as well as your own run.
+
 ## Check a NetCDF file against the CF conventions
 
 ```

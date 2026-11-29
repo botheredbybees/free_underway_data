@@ -319,6 +319,7 @@ A breaking change must be written in `CHANGELOG.md` under **"Changed"** (what ch
 - [ ] `git describe --tags` on `main` prints `vX.Y.Z` and `git show vX.Y.Z --stat` shows the release commit.
 - [ ] `pyproject.toml`, `__init__.py` and `tests/test_version.py` say the same number, and `CHANGELOG.md` has `## X.Y.Z - <date>`.
 - [ ] `.venv/bin/pytest -q`, the golden tests and the smoke test were run for this commit, and the results are recorded in the release notes (or the pull request).
+- [ ] The "tests" workflow on GitHub is green for this commit on all four Python versions (3.10, 3.11, 3.12, 3.13). A run on your own computer covers one of them only.
 - [ ] The wheel installed in a fresh environment prints the right `--version`, and holds no tests or examples.
 - [ ] `uvx twine check dist/*` passes.
 - [ ] The clean-machine walk-through gave the outputs the documents show.

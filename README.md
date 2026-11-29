@@ -32,7 +32,7 @@ against recorded and stubbed data only). Details of every product, its columns a
 
 ## Install
 
-You need Python 3.10 or newer (if your system Python is older, `docs/quickstart.md` shows the `uv` route). Go into a copy of
+You need Python 3.10 or newer (if your system Python is older, `docs/quickstart.md` shows the `uv` route; the versions that have been tried are listed in `docs/development.md`, "Python and dependency versions"). Go into a copy of
 this repository (the folder that holds `pyproject.toml`; the commands below assume it is `~/free_underway_data`) and install
 into a virtual environment:
 

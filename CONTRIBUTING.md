@@ -5,7 +5,7 @@ ask for a review. It is short on purpose; the longer how-tos are in the maintain
 
 ## Set up
 
-You need Python 3.10 or newer and [`uv`](https://docs.astral.sh/uv/) (plain `python3 -m venv` and `pip` also work). From the folder that
+You need Python 3.10 or newer and [`uv`](https://docs.astral.sh/uv/) (plain `python3 -m venv` and `pip` also work). The tests run on 3.10 to 3.13 on GitHub; if you change anything that touches numpy, NetCDF or text handling, run them on 3.10 and on the newest version you have, not only your everyday one (the 3.10 NetCDF failure in 0.1.1 was found only that way). From the folder that
 holds `pyproject.toml`:
 
 ```
