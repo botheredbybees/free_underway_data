@@ -12,6 +12,16 @@ POSITION_SOURCES = ("csv", "erddap", "influx", "fixed")
 HEMISPHERES = ("antarctic", "arctic", "both", "none")
 TOP_LEVEL = ("voyage", "position", "output", "products", "accounts", "metadata", "skip_voyages", "state_file", "cache_dir")
 POSITIVE_OPTIONS = ("radius_km", "days")
+# The settings each block understands, checked against what the user wrote (not the merged defaults).
+VOYAGE_KEYS = {"openvdm": ("url",), "fixed": ("id",), "command": ("run",), "date": ()}
+POSITION_KEYS = {"csv": ("path", "columns", "time_format"), "fixed": ("latitude", "longitude"),
+                 "erddap": ("url", "dataset", "columns"), "influx": ("url", "org", "query", "token_env")}
+POSITION_COLUMN_KEYS = ("time", "latitude", "longitude")
+OUTPUT_KEYS = ("folder", "netcdf", "influx", "root")
+INFLUX_KEYS = ("enabled", "url", "org", "bucket", "token_env")
+METADATA_KEYS = ("institution", "creator_name", "platform")
+PRODUCT_KEYS = {"sea_ice": ("hemisphere",), "argo": ("radius_km", "days"), "argo_bgc": ("radius_km", "days"), "drifters": ("radius_km",)}
+CREDENTIAL_KEYS = ("password", "passwd", "secret", "token", "username", "user", "api_key", "apikey")
 
 DEFAULTS = {
     "position": {"max_age_hours": 3.0, "time_format": "%Y-%m-%d %H:%M"},
@@ -49,6 +59,45 @@ def _merge(base, over):
     return out
 
 
+def _unique(*groups):
+    return tuple(dict.fromkeys(k for g in groups for k in g))
+
+
+def _unknown(block, name, known, errors):
+    """One error per key the user wrote in `block` that is not in `known`."""
+    if not isinstance(block, dict):
+        return
+    for k in block:
+        if str(k) not in known:
+            errors.append(f"{name}.{k} is not a known setting (known: {', '.join(known)})")
+
+
+def _check_keys(raw, errors):
+    voyage, position = raw.get("voyage") or {}, raw.get("position") or {}
+    vsrc, psrc = (v if isinstance(v, str) else None for v in (voyage.get("source"), position.get("source")))
+    _unknown(voyage, "voyage", ("source",) + (VOYAGE_KEYS[vsrc] if vsrc in VOYAGE_KEYS else _unique(*VOYAGE_KEYS.values())), errors)
+    _unknown(position, "position", ("source", "max_age_hours") + (POSITION_KEYS[psrc] if psrc in POSITION_KEYS
+                                                                   else _unique(*POSITION_KEYS.values())), errors)
+    if psrc in (None, "csv", "erddap") or psrc not in POSITION_KEYS:
+        _unknown(position.get("columns"), "position.columns", POSITION_COLUMN_KEYS, errors)
+    output = raw.get("output") or {}
+    _unknown(output, "output", OUTPUT_KEYS, errors)
+    _unknown(output.get("influx"), "output.influx", INFLUX_KEYS, errors)
+    _unknown(raw.get("metadata"), "metadata", METADATA_KEYS, errors)
+    accounts = raw.get("accounts") or {}
+    for k in accounts:
+        if str(k).lower() in CREDENTIAL_KEYS:
+            errors.append(f"accounts.{k}: credentials never go in this file; put them in the file named by accounts.env_file "
+                          "(see docs/sops/credentials.md)")
+        elif k != "env_file":
+            errors.append(f"accounts.{k} is not a known setting (known: env_file)")
+        if isinstance(accounts[k], dict):          # a credential hidden one level down is still a credential
+            for sub in accounts[k]:
+                if str(sub).lower() in CREDENTIAL_KEYS:
+                    errors.append(f"accounts.{k}.{sub}: credentials never go in this file; put them in the file named by "
+                                  "accounts.env_file (see docs/sops/credentials.md)")
+
+
 def _need(section, name, keys, errors):
     for k in keys:
         if section.get(k) in (None, ""):
@@ -71,6 +120,7 @@ def _products(raw, errors):
             errors.append(f"products.{name} must be a block of options (or left empty)")
             continue
         opts = dict(raw[name] or {})
+        _unknown(opts, f"products.{name}", ("enabled",) + PRODUCT_KEYS.get(name, ()), errors)
         if opts.pop("enabled", True) is False:
             continue
         if name == "sea_ice":
@@ -114,6 +164,7 @@ def load_config(source):
             shape.append(f"{key} must be a block of settings (key: value lines), not {type(raw[key]).__name__}")
     if shape:  # later code assumes these are blocks, so stop here
         raise ConfigError("\n".join("- " + e for e in errors + shape))
+    _check_keys(raw, errors)
     cfg = _merge(DEFAULTS, {k: v for k, v in raw.items() if k != "products"})
     voyage, position, output = raw.get("voyage") or {}, cfg["position"], cfg["output"]
     if not isinstance(cfg["skip_voyages"], list) and cfg["skip_voyages"] is not None:

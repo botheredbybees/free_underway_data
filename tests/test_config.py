@@ -149,3 +149,72 @@ def test_an_empty_config_file_is_a_config_error_not_a_crash(tmp_path):
     p.write_text("")
     with pytest.raises(ConfigError):
         load_config(str(p))
+
+
+# ---- unknown settings are errors (the keys the user wrote, not the merged defaults) ----
+
+def _problems(**over):
+    with pytest.raises(ConfigError) as e:
+        load_config(minimal(**over))
+    return str(e.value).splitlines()
+
+
+def test_a_misspelled_output_setting_is_named_with_its_full_name_and_the_known_ones():
+    assert "- output.netcdff is not a known setting (known: folder, netcdf, influx, root)" in _problems(
+        output={"root": "/tmp/v", "netcdff": True})
+
+
+def test_unknown_keys_are_named_in_every_block():
+    cases = [
+        ({"position": {"source": "fixed", "latitude": -45, "longitude": 150, "max_age_hourz": 3}}, "position.max_age_hourz"),
+        ({"voyage": {"source": "fixed", "id": "X1", "idd": "X2"}}, "voyage.idd"),
+        ({"output": {"root": "/tmp/v", "influx": {"enabled": False, "urll": "http://x"}}}, "output.influx.urll"),
+        ({"metadata": {"institute": "x"}}, "metadata.institute"),
+        ({"accounts": {"env_fil": "x"}}, "accounts.env_fil"),
+        ({"products": {"sea_ice": {"hemispher": "both"}}}, "products.sea_ice.hemispher"),
+        ({"products": {"argo": {"raduis_km": 5}}}, "products.argo.raduis_km"),
+        ({"products": {"drifters": {"days": 5}}}, "products.drifters.days"),
+        ({"products": {"waves": {"radius_km": 5}}}, "products.waves.radius_km"),
+    ]
+    for over, name in cases:
+        assert any(p.startswith(f"- {name} is not a known setting (known: ") for p in _problems(**over)), name
+
+
+def test_a_key_that_belongs_to_another_source_is_unknown_for_this_one():
+    problems = _problems(position={"source": "csv", "path": "p.csv", "columns": {"time": "t", "latitude": "a", "longitude": "b"},
+                                   "latitude": -45})
+    assert any(p.startswith("- position.latitude is not a known setting (known: ") and "path" in p for p in problems)
+    problems = _problems(position={"source": "csv", "path": "p.csv", "columns": {"time": "t", "latitude": "a", "longitude": "b", "depth": "d"}})
+    assert any(p.startswith("- position.columns.depth is not a known setting") for p in problems)
+
+
+def test_unknown_keys_are_reported_together_with_other_problems():
+    problems = _problems(output={"netcdff": True}, products={"sst_mur": {"x": 1}})
+    text = "\n".join(problems)
+    assert "output.root is required" in text and "output.netcdff" in text and "products.sst_mur.x" in text
+
+
+def test_credentials_in_the_accounts_block_get_their_own_message():
+    for key in ("password", "passwd", "secret", "token", "username", "user", "api_key", "apikey"):
+        problems = _problems(accounts={key: "hunter2"})
+        assert (f"- accounts.{key}: credentials never go in this file; put them in the file named by accounts.env_file "
+                "(see docs/sops/credentials.md)") in problems
+        assert "hunter2" not in "\n".join(problems)
+
+
+def test_every_documented_setting_still_loads():
+    c = load_config({
+        "voyage": {"source": "openvdm", "url": "http://x/getCruiseID"},
+        "position": {"source": "csv", "path": "p.csv", "columns": {"time": "t", "latitude": "a", "longitude": "b"},
+                     "time_format": "%Y", "max_age_hours": 2},
+        "output": {"root": "/r", "folder": "f", "netcdf": True,
+                   "influx": {"enabled": True, "url": "http://i", "org": "o", "bucket": "b", "token_env": "T"}},
+        "accounts": {"env_file": "~/x.env"}, "metadata": {"institution": "i", "creator_name": "c", "platform": "p"},
+        "products": {"sea_ice": {"enabled": True, "hemisphere": "both"}, "argo": {"radius_km": 5, "days": 3},
+                     "argo_bgc": {"radius_km": 5, "days": 3}, "drifters": {"radius_km": 5}, "waves": {"enabled": True}},
+    })
+    assert list(c.products) == ["sea_ice", "argo", "argo_bgc", "drifters", "waves"]
+    load_config({"voyage": {"source": "command", "run": "echo X"}, "position": {"source": "influx", "url": "u", "org": "o",
+                 "query": "q", "token_env": "T"}, "output": {"root": "/r"}, "products": ["waves"]})
+    load_config({"voyage": {"source": "date"}, "position": {"source": "erddap", "url": "u", "dataset": "d",
+                 "columns": {"time": "t", "latitude": "a", "longitude": "b"}}, "output": {"root": "/r"}, "products": ["waves"]})
