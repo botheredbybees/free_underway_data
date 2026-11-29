@@ -24,6 +24,9 @@ SOURCE_URLS = {                  # the servers the data comes from: the roots th
 }
 
 
+PROBE_TIMEOUT = 20
+
+
 def probe_sources(names):
     """{product: 'ok' | 'unreachable: why'} for the products whose server can be probed without an account."""
     out = {}
@@ -31,8 +34,11 @@ def probe_sources(names):
         url = SOURCE_URLS.get(n)
         if url:
             try:
-                requests.head(url, timeout=10, allow_redirects=True).raise_for_status()
+                requests.head(url, timeout=PROBE_TIMEOUT, allow_redirects=True).raise_for_status()
                 out[n] = "ok"
+            except requests.Timeout:
+                # a ship's satellite link is sometimes slow: do not call a slow answer a dead server
+                out[n] = f"no answer within {PROBE_TIMEOUT} s (slow link or busy server: try again before worrying)"
             except requests.RequestException as e:
                 out[n] = f"unreachable: {type(e).__name__}"
     return out
