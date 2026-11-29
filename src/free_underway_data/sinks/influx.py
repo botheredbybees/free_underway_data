@@ -41,7 +41,7 @@ SPEC = {
                       const={'dataset': 'METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2'}, floats=SHIP + ['sst_degC', 'sea_ice_fraction'],
                       ints=[], strings=['product_valid_time_utc']),
     'chlorophyll_noaa20': dict(measurement='chlorophyll_noaa20', time='ship_time_utc', tags=[],
-                               const={'dataset': 'nesdisVHNnoaa20chlaDaily'},
+                               const={'dataset': 'noaacwN20VIIRSchlaDaily'},
                                floats=SHIP + ['chlor_a_mg_m3', 'chlor_a_box_mean_mg_m3', 'chlor_a_box_valid_fraction'],
                                ints=['box_cells'], strings=['product_valid_time_utc']),
     'chlorophyll_copernicus': dict(measurement='chlorophyll_copernicus', time='ship_time_utc', tags=[],

@@ -24,7 +24,7 @@ substitute for reading the terms.
 | `currents_sea_level`, `waves`, `chlorophyll_copernicus`, `sst_ostia` | Copernicus Marine Service | `https://marine.copernicus.eu/user-corner/service-commitments-and-licence` |
 | `sea_ice` | University of Bremen, AMSR2 ASI sea ice concentration | `https://seaice.uni-bremen.de/sea-ice-concentration/amsre-amsr2/` ("How to cite") |
 | `sst_mur` | NASA JPL MUR, through NOAA CoastWatch ERDDAP | `https://coastwatch.pfeg.noaa.gov/erddap/` (the dataset `jplMURSST41`: its `license` and `acknowledgement` attributes) |
-| `chlorophyll_noaa20` | NOAA NESDIS CoastWatch, VIIRS NOAA-20 | `https://coastwatch.pfeg.noaa.gov/erddap/` (the dataset `nesdisVHNnoaa20chlaDaily`: its `license` attribute) |
+| `chlorophyll_noaa20` | NOAA NESDIS CoastWatch, VIIRS NOAA-20 | `https://coastwatch.noaa.gov/erddap/` (the dataset `noaacwN20VIIRSchlaDaily`: its `license` attribute) |
 | `argo`, `argo_bgc` | International Argo Program, through the Ifremer ERDDAP | `https://argo.ucsd.edu/data/acknowledging-argo/` |
 | `drifters` | NOAA Observing System Monitoring Center (OSMC) | `https://osmc.noaa.gov/erddap/` (the dataset `OSMC_flattened`: its `license` attribute) |
 

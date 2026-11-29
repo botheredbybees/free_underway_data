@@ -61,7 +61,7 @@ def test_fetch_sst_mur_refuses_kelvin():
 def test_fetch_chlorophyll_noaa_keeps_cloud_gaps_empty():
     csv_text = ('time,altitude,latitude,longitude,chlor_a\nUTC,m,degrees_north,degrees_east,mg m-3\n'
                 '2026-11-16T12:00:00Z,0.0,-43.27,147.56,NaN\n2026-11-16T12:00:00Z,0.0,-43.30,147.60,0.5\n')
-    [(sub, _, row)] = fetch_ocean_colour(NOW, POS, FakeNet([('nesdisVHNnoaa20chlaDaily', csv_text)]))
+    [(sub, _, row)] = fetch_ocean_colour(NOW, POS, FakeNet([('noaacwN20VIIRSchlaDaily', csv_text)]))
     assert sub == 'chlorophyll_noaa20'
     assert row['chlor_a_mg_m3'] == '' and row['chlor_a_box_mean_mg_m3'] == '0.5' and row['chlor_a_box_valid_fraction'] == '0.5'
     assert row['product_age_days'] == '11.32'
@@ -80,6 +80,36 @@ def test_the_chlorophyll_query_box_is_exactly_plus_and_minus_0_1_degrees_round_t
     from urllib.parse import unquote
     csv_text = ('time,altitude,latitude,longitude,chlor_a\nUTC,m,degrees_north,degrees_east,mg m-3\n'
                 '2026-11-16T12:00:00Z,0.0,-43.27,147.56,0.4\n')
-    net = FakeNet([('nesdisVHNnoaa20chlaDaily', csv_text)])
+    net = FakeNet([('noaacwN20VIIRSchlaDaily', csv_text)])
     fetch_ocean_colour(NOW, POS, net)
     assert unquote(net.urls[0]).endswith('?chlor_a[(last)][(0.0)][(-43.369):(-43.169)][(147.462):(147.662)]'), net.urls[0]
+
+
+CHL_CSV = ('time,altitude,latitude,longitude,chlor_a\nUTC,m,degrees_north,degrees_east,mg m^-3\n'
+           '2026-11-16T12:00:00Z,0.0,-43.27,147.56,0.4\n')
+
+
+def test_the_chlorophyll_query_goes_to_the_new_coastwatch_host_and_dataset():
+    net = FakeNet([('noaacwN20VIIRSchlaDaily', CHL_CSV)])
+    [(_, _, row)] = fetch_ocean_colour(NOW, POS, net)
+    assert net.urls[0].startswith('https://coastwatch.noaa.gov/erddap/griddap/noaacwN20VIIRSchlaDaily.csv?chlor_a'), net.urls[0]
+    assert row['source'] == 'NOAA CoastWatch ERDDAP noaacwN20VIIRSchlaDaily (VIIRS NOAA-20 NRT)'
+
+
+def test_mur_stays_on_the_pfeg_host():
+    net = FakeNet([('jplMURSST41', SST_CSV)])
+    fetch_sst(NOW, POS, net)
+    assert net.urls[0].startswith('https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.csv?')
+
+
+@pytest.mark.parametrize('unit', ['mg m^-3', 'mg m-3'])
+def test_chlorophyll_accepts_the_units_the_server_and_the_old_tests_write(unit):
+    [(_, _, row)] = fetch_ocean_colour(NOW, POS, FakeNet([('noaacwN20VIIRSchlaDaily', CHL_CSV.replace('mg m^-3', unit))]))
+    assert row['chlor_a_mg_m3'] == '0.4'
+
+
+@pytest.mark.parametrize('unit', ['ug/L', 'mol m-3', ''])
+def test_chlorophyll_refuses_an_unexpected_unit(unit):
+    net = FakeNet([('noaacwN20VIIRSchlaDaily', CHL_CSV.replace('mg m^-3', unit))])
+    with pytest.raises(ProductError, match='units'):
+        fetch_ocean_colour(NOW, POS, net)

@@ -83,3 +83,28 @@ def test_net_stops_trying_a_host_that_does_not_answer(monkeypatch):
     assert len(calls) == n
     monkeypatch.setattr(requests, 'get', lambda url, timeout: Resp(200, 'ok'))
     assert net.get('https://other.example/c').text == 'ok'      # other hosts are unaffected
+
+
+class Redirected(Resp):
+    def __init__(self, final_url, hops=1, status=200, text='ok'):
+        super().__init__(status, text)
+        self.url = final_url
+        self.history = [Resp(302) for _ in range(hops)]
+
+
+def test_net_records_a_redirect_to_another_host_and_still_follows_it(monkeypatch):
+    monkeypatch.setattr(requests, 'get', lambda url, timeout: Redirected('https://new.example/erddap/x.csv', text='data'))
+    net = Net(sleep=lambda s: None)
+    assert net.get('https://old.example/erddap/x.csv').text == 'data'          # never refused
+    net.get('https://old.example/erddap/y.csv')
+    assert net.redirects == [('old.example', 'new.example')]                    # once per pair
+
+
+def test_net_does_not_record_a_redirect_that_stays_on_the_host(monkeypatch):
+    monkeypatch.setattr(requests, 'get', lambda url, timeout: Redirected('https://old.example/other/x.csv'))
+    net = Net(sleep=lambda s: None)
+    net.get('https://old.example/x.csv')
+    assert net.redirects == []
+    monkeypatch.setattr(requests, 'get', lambda url, timeout: Resp(200, 'plain'))
+    net.get('https://old.example/z.csv')
+    assert net.redirects == []

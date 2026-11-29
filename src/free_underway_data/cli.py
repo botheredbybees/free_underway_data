@@ -19,7 +19,7 @@ from .voyage import VOYAGE_RE, resolve_voyage
 
 SOURCE_URLS = {
     "sea_ice": "https://data.seaice.uni-bremen.de/amsr2/", "sst_mur": "https://coastwatch.pfeg.noaa.gov/erddap/",
-    "chlorophyll_noaa20": "https://coastwatch.pfeg.noaa.gov/erddap/", "argo": "https://erddap.ifremer.fr/erddap/",
+    "chlorophyll_noaa20": "https://coastwatch.noaa.gov/erddap/", "argo": "https://erddap.ifremer.fr/erddap/",
     "argo_bgc": "https://erddap.ifremer.fr/erddap/", "drifters": "https://osmc.noaa.gov/erddap/",
 }
 
@@ -153,7 +153,8 @@ def _run(a, cfg, names, voyage, now, folder, influx):
         if cfg.output["netcdf"]:
             from .sinks import netcdf
             results["netcdf"] = netcdf.build_after_run(cfg, voyage, names, now)
-    print(f"free-underway-data {voyage}: " + "; ".join(f"{k} {v}" for k, v in results.items())
+    moved = "".join(f"; warning: {old} redirected to {new}; the data source may have moved" for old, new in net.redirects)
+    print(f"free-underway-data {voyage}: " + "; ".join(f"{k} {v}" for k, v in results.items()) + moved
           + f"; downloaded {net.bytes / 1024:.0f} KB (not counting the Copernicus tool)")
     return 0 if any(v.startswith("ok") for k, v in results.items() if k not in ("influx", "netcdf")) else 1
 

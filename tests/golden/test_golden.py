@@ -2,7 +2,14 @@
 
 Skipped unless LEGACY_SIDECAR_DIR names the directory holding satellite_and_argo_sidecars.py. This test is the gate for ever
 switching the ship's job to the package. Recorded server answers and a fixed `now` and position (responses/meta.json) go to
-both implementations; sea ice uses a synthetic grid and the Copernicus products a fake dataset (see fixtures.py)."""
+both implementations; sea ice uses a synthetic grid and the Copernicus products a fake dataset (see fixtures.py).
+
+ONE DOCUMENTED DIVERGENCE (2026-11-29, final review I7): the VIIRS chlorophyll dataset moved, the legacy script still asks the old
+address (nesdisVHNnoaa20chlaDaily on coastwatch.pfeg.noaa.gov, which redirects) and the package asks the new one (noaacwN20VIIRSchlaDaily
+on coastwatch.noaa.gov). So, and only so: RecordedNet answers the new address from the old address's recorded answer, and run_package
+puts the package's `source` column of the chlorophyll_noaa20 CSV rows, the `dataset` tag of its Influx points and the asked chlorophyll URL
+into the legacy wording before the comparison (fixtures.legacy_*). The raw package output is kept in "raw_tree" and checked to carry the
+new names. Every other byte must be identical."""
 import json
 import os
 import shutil
@@ -109,10 +116,12 @@ def run_package(out_root, cache, mp, legacy, repeat=1):
             fx.write_position_csv(out_root / fx.VOYAGE, NOW, lat, lon)
             runner.run(NOW, fx.VOYAGE, str(out_root), fx.PRODUCT_ORDER, state, cache_dir=str(cache), net=net, position=position,
                        influx=influx)
-        runs.append({"tree": csv_tree(folder), "influx": influx.lines})
-    return {"folder": folder, "tree": csv_tree(folder), "files": all_files(folder), "influx": influx.lines, "state": state,
-            "backfill": package_influx.backfill_lines(str(folder), fx.VOYAGE, registry.FILES), "requested": net.requested,
-            "runs": runs}
+        runs.append({"tree": fx.legacy_chlorophyll_tree(csv_tree(folder)), "influx": fx.legacy_chlorophyll_lines(influx.lines)})
+    raw = csv_tree(folder)
+    return {"folder": folder, "tree": fx.legacy_chlorophyll_tree(raw), "raw_tree": raw, "files": all_files(folder),
+            "influx": fx.legacy_chlorophyll_lines(influx.lines), "raw_influx": influx.lines, "state": state,
+            "backfill": fx.legacy_chlorophyll_lines(package_influx.backfill_lines(str(folder), fx.VOYAGE, registry.FILES)),
+            "requested": [fx.legacy_url(u) for u in net.requested], "raw_requested": net.requested, "runs": runs}
 
 
 @pytest.fixture(scope="module")
@@ -156,6 +165,24 @@ def test_the_sea_ice_row_has_real_values(both):
             assert r["sea_ice_concentration_pct"] and r["sea_ice_concentration_3x3_mean_pct"] and r["ice_edge_distance_km"]
 
 
+def test_the_chlorophyll_divergence_is_real_and_limited_to_the_dataset_names(both):
+    leg, pkg = both
+    [path] = [p for p in leg["tree"] if p.startswith(fx.CHL_DIR)]
+    assert fx.OLD_CHL_SOURCE.encode() in leg["tree"][path] and fx.NEW_CHL_SOURCE.encode() not in leg["tree"][path]
+    assert fx.NEW_CHL_SOURCE.encode() in pkg["raw_tree"][path] and fx.OLD_CHL_SOURCE.encode() not in pkg["raw_tree"][path]
+    assert any(u.startswith(fx.NEW_CHL) for u in pkg["raw_requested"]) and any(u.startswith(fx.OLD_CHL) for u in leg["requested"])
+    assert any(l.startswith("chlorophyll_noaa20,") and ",dataset=noaacwN20VIIRSchlaDaily" in l for l in pkg["raw_influx"])
+    # the normalisation touches nothing but those names: undo it by hand and the raw package output is recovered exactly
+    undone = pkg["raw_tree"][path].decode().replace(fx.NEW_CHL_SOURCE, fx.OLD_CHL_SOURCE).encode()
+    assert undone == leg["tree"][path]
+    assert {p: b for p, b in pkg["raw_tree"].items() if p != path} == {p: b for p, b in leg["tree"].items() if p != path}
+    # and it cannot hide a different change: only the source column of that product's rows is rewritten
+    tampered = {path: pkg["raw_tree"][path].replace(b"NOAA CoastWatch ERDDAP", b"NOAA CoastWatch ERDDAx", 1),
+                "other/x.csv": ("a," + fx.NEW_CHL_SOURCE + "\n").encode()}
+    assert fx.legacy_chlorophyll_tree(tampered)["other/x.csv"] == tampered["other/x.csv"]
+    assert fx.legacy_chlorophyll_tree(tampered)[path] != leg["tree"][path]
+
+
 def test_each_run_asked_for_the_same_urls(both):
     leg, pkg = both
     assert leg["requested"] and leg["requested"] == pkg["requested"]
@@ -190,11 +217,11 @@ def test_the_comparison_can_fail(both, legacy, tmp_path, monkeypatch):
     text = victim.read_bytes()
     i = text.index(b"NOAA")
     victim.write_bytes(text[:i] + b"n" + text[i + 1:])
-    found = diff_trees(leg["tree"], csv_tree(copy))
+    found = diff_trees(leg["tree"], fx.legacy_chlorophyll_tree(csv_tree(copy)))
     assert len(found) == 1 and "sst_mur" in found[0] and "first difference at line 2" in found[0]
     # a missing file is reported too
     victim.unlink()
-    assert any("only in the first" in d and "sst_mur" in d for d in diff_trees(leg["tree"], csv_tree(copy)))
+    assert any("only in the first" in d and "sst_mur" in d for d in diff_trees(leg["tree"], fx.legacy_chlorophyll_tree(csv_tree(copy))))
 
     # 2. the package run with a different number formatter writes different files (every module that bound `fnum` is patched)
     patched = 0

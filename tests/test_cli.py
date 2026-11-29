@@ -320,3 +320,26 @@ def test_check_names_an_unset_influx_token_variable(tmp_path, monkeypatch, capsy
     assert "influx:" not in capsys.readouterr().out
     cli.main(["check", "--config", write_config(tmp_path)])               # influx off: nothing to say
     assert "influx:" not in capsys.readouterr().out
+
+
+def test_the_summary_line_warns_once_per_redirect_to_another_host(tmp_path, monkeypatch, capsys):
+    make_voyage(tmp_path)
+
+    class Moved:
+        status_code, text, content = 200, 'ok', b'ok'
+        url = 'https://new.example/erddap/x.csv'
+        history = [object()]
+
+    monkeypatch.setattr(requests, 'get', lambda url, timeout: Moved())
+
+    def product(now, pos, net, **k):
+        net.get('https://old.example/erddap/a.csv')
+        net.get('https://old.example/erddap/b.csv')
+        return [('waves', ['run_time_utc', 'v'], {'run_time_utc': 'r', 'v': '1'})]
+
+    monkeypatch.setattr(registry, 'PRODUCTS', {'waves': product})
+    cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}})
+    assert cli.main(['run', '--config', cfg, '--voyage', '202627VSATS', '--now', '2026-11-27T19:45:00Z']) == 0
+    out = capsys.readouterr().out
+    assert out.count('warning: old.example redirected to new.example; the data source may have moved') == 1
+    assert 'downloaded' in out

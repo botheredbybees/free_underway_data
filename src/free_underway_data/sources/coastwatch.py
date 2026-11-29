@@ -6,7 +6,10 @@ from ..util import age_days, box_stats, fnum, parse_time
 
 COASTWATCH = 'https://coastwatch.pfeg.noaa.gov/erddap'
 SST_DATASET = 'jplMURSST41'
-CHL_DATASET = 'nesdisVHNnoaa20chlaDaily'
+# The VIIRS dataset moved on the server: nesdisVHNnoaa20chlaDaily on coastwatch.pfeg.noaa.gov now answers 302 to this one.
+CHL_SERVER = 'https://coastwatch.noaa.gov/erddap'
+CHL_DATASET = 'noaacwN20VIIRSchlaDaily'
+CHL_UNITS = ('mg m^-3', 'mg m-3')          # the server writes the first; the second is the same unit
 SST_BOX_DEG = 0.05
 CHL_BOX_DEG = 0.1
 SST_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'sst_degC', 'sst_box_mean_degC',
@@ -40,8 +43,10 @@ def fetch_ocean_colour(now, pos, net, **_):
     lat, lon = pos[1], pos[2]
     sel = (f'[(last)][(0.0)][({lat - CHL_BOX_DEG:.3f}):({lat + CHL_BOX_DEG:.3f})]'
            f'[({lon - CHL_BOX_DEG:.3f}):({lon + CHL_BOX_DEG:.3f})]')
-    url = erddap_url(COASTWATCH, CHL_DATASET, 'griddap', f'chlor_a{sel}')
+    url = erddap_url(CHL_SERVER, CHL_DATASET, 'griddap', f'chlor_a{sel}')
     _, units, rows = parse_erddap_csv(net.get(url).text)
+    if units.get('chlor_a') not in CHL_UNITS:
+        raise ProductError(f"VIIRS chlor_a units are {units.get('chlor_a')!r}, expected mg m^-3")
     if not rows:
         raise ProductError('NOAA-20 chlorophyll returned no cells')
     valid = parse_time(rows[0]['time'])

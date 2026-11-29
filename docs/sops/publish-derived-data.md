@@ -60,7 +60,7 @@ and a history line). So a NetCDF file sent on without an acknowledgement is miss
    Argo GDAC via Ifremer ERDDAP ArgoFloats
    Bremen AMSR2 3.125 km v5.4
    NOAA CoastWatch ERDDAP jplMURSST41 (MUR v4.1)
-   NOAA CoastWatch ERDDAP nesdisVHNnoaa20chlaDaily (VIIRS NOAA-20 NRT)
+   NOAA CoastWatch ERDDAP noaacwN20VIIRSchlaDaily (VIIRS NOAA-20 NRT)
    ```
 
    Each line needs its attribution (step 4). (Drifter and Copernicus files have a `source` column too; Argo level files do not,

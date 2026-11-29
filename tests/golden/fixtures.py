@@ -58,6 +58,37 @@ class Response:
         self.text, self.content, self.status_code = text, text.encode("utf-8"), 200
 
 
+# The VIIRS chlorophyll dataset moved (recorded answers came through the old address's 302): the legacy script still asks the old
+# address, the package asks the new one. The server returns the same data, so the recorded answer of the old URL serves both.
+OLD_CHL = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/nesdisVHNnoaa20chlaDaily.csv?"
+NEW_CHL = "https://coastwatch.noaa.gov/erddap/griddap/noaacwN20VIIRSchlaDaily.csv?"
+OLD_CHL_SOURCE = "NOAA CoastWatch ERDDAP nesdisVHNnoaa20chlaDaily (VIIRS NOAA-20 NRT)"
+NEW_CHL_SOURCE = "NOAA CoastWatch ERDDAP noaacwN20VIIRSchlaDaily (VIIRS NOAA-20 NRT)"
+CHL_DIR = "noaa_coastwatch/chlorophyll_noaa20/"
+
+
+def legacy_url(url):
+    """The recorded (old-address) form of a URL: only the chlorophyll address differs."""
+    return OLD_CHL + url[len(NEW_CHL):] if url.startswith(NEW_CHL) else url
+
+
+def legacy_chlorophyll_tree(tree):
+    """{path: bytes} with the `source` column (the last one) of the chlorophyll_noaa20 rows in the legacy wording. Nothing else changes."""
+    out = {}
+    for path, blob in tree.items():
+        if path.startswith(CHL_DIR):
+            lines = blob.decode().split("\n")
+            blob = "\n".join(l[:-len(NEW_CHL_SOURCE)] + OLD_CHL_SOURCE if l.endswith(NEW_CHL_SOURCE) else l for l in lines).encode()
+        out[path] = blob
+    return out
+
+
+def legacy_chlorophyll_lines(lines):
+    """InfluxDB lines with the `dataset` tag of the chlorophyll_noaa20 points in the legacy wording. Nothing else changes."""
+    return [l.replace(",dataset=noaacwN20VIIRSchlaDaily", ",dataset=nesdisVHNnoaa20chlaDaily", 1)
+            if l.startswith("chlorophyll_noaa20,") else l for l in lines]
+
+
 class RecordedNet:
     """A Net stand-in answering from responses/index.json. error_cls is the ProductError of the implementation under test
     (the legacy script and the package each have their own). An unrecorded URL is an error, never a silent empty answer."""
@@ -68,10 +99,11 @@ class RecordedNet:
         self.error_cls = error_cls
         self.bytes = 0
         self.requested = []
+        self.redirects = []
 
     def get(self, url):
         self.requested.append(url)
-        entry = self.index.get(url)
+        entry = self.index.get(legacy_url(url))
         if entry is None:
             raise self.error_cls(f"no recorded response for {url}")
         if "error" in entry:

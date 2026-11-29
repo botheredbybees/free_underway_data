@@ -67,6 +67,13 @@ The first release.
   (the direction the water flows toward: north 0, east 90, south 180, west 270), the exact CoastWatch search boxes (SST plus or
   minus 0.05 degrees, chlorophyll plus or minus 0.1), and the sea ice hemisphere at the equator (with `hemisphere: both`, exactly
   latitude 0 selects the Arctic grid; this is now documented).
+- The VIIRS NOAA-20 chlorophyll dataset moved: `nesdisVHNnoaa20chlaDaily` on `coastwatch.pfeg.noaa.gov` answers 302 to
+  `noaacwN20VIIRSchlaDaily` on `coastwatch.noaa.gov` (same variable `chlor_a`, same units). The package now asks the new address;
+  the `source` text of `chlorophyll_noaa20` rows and the InfluxDB `dataset` tag name the new dataset (rows written earlier keep the old
+  name, and a dashboard that filters on the old `dataset` tag needs the new value); `check` probes the new host; and a `chlor_a`
+  unit other than `mg m^-3` is refused. MUR (`jplMURSST41`) is still served from `coastwatch.pfeg.noaa.gov` without a redirect.
+  A redirect to another host is now followed as before but reported: the run's summary line ends `warning: <host> redirected to
+  <host>; the data source may have moved`, once per pair.
 
 ### Known limitations
 

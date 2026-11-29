@@ -20,6 +20,7 @@ class Net:
         self.sleep = sleep
         self.retries = retries
         self.dead_hosts = set()
+        self.redirects = []            # (requested host, final host) once per pair, for a source that has moved
 
     def get(self, url):
         host = urllib.parse.urlparse(url).netloc
@@ -35,6 +36,7 @@ class Net:
                     self.dead_hosts.add(host)
                     break
             else:
+                self._note_redirect(host, r)
                 if r.status_code == 200:
                     self.bytes += len(r.content)
                     return r
@@ -45,6 +47,14 @@ class Net:
             if attempt + 1 < self.retries:
                 self.sleep(2 * (2 ** attempt))
         raise ProductError(f'{host}: {last}')
+
+    def _note_redirect(self, host, r):
+        """A redirect to another host is followed, never refused, but recorded so the run can say the source may have moved."""
+        if not getattr(r, 'history', None):
+            return
+        final = urllib.parse.urlparse(r.url).netloc
+        if final and final != host and (host, final) not in self.redirects:
+            self.redirects.append((host, final))
 
 
 def erddap_url(base, dataset, kind, query):

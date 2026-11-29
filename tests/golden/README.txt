@@ -1,6 +1,16 @@
 Golden test: the package against the legacy sidecar script
 =========================================================
 
+ONE DOCUMENTED DIVERGENCE (2026-11-29, final review I7)
+  The VIIRS chlorophyll dataset moved: the old address (coastwatch.pfeg.noaa.gov, nesdisVHNnoaa20chlaDaily) answers 302 to the new
+  one (coastwatch.noaa.gov, noaacwN20VIIRSchlaDaily). The legacy script still asks the old address; the package asks the new one.
+  So, and only so: RecordedNet answers the new address from the old address's recorded answer (the server returns the same data;
+  the recording followed the redirect), and the comparison puts three things of the package side into the legacy wording first:
+  the `source` column of the chlorophyll_noaa20 CSV rows, the `dataset` tag of the chlorophyll_noaa20 InfluxDB points (the Influx
+  output has no source field), and the chlorophyll URL in the list of requested URLs (fixtures.legacy_*). Every other file, line and
+  state entry must still be identical byte for byte, and test_the_chlorophyll_divergence_is_real_and_limited_to_the_dataset_names
+  checks both that the raw package output carries the new names and that nothing else is rewritten.
+
 What it proves
   The package writes the same CSV files, the same InfluxDB lines (and the same backfill lines) and the same final state as the
   legacy script it was built from, given the same server answers, clock, position and Copernicus data. Only the README.txt the

@@ -43,7 +43,7 @@ DOCS = {
                            by a few days.
 """,
     'chlorophyll_noaa20': """  noaa_coastwatch/chlorophyll_noaa20/          VIIRS NOAA-20 chlorophyll-a, near real time, daily, 4 km
-                           (nesdisVHNnoaa20chlaDaily) from NOAA CoastWatch ERDDAP. Mostly empty in cloud and low sun; the
+                           (noaacwN20VIIRSchlaDaily) from NOAA CoastWatch ERDDAP. Mostly empty in cloud and low sun; the
                            copy can lag by days to weeks.
 """,
     'sst_ostia': """  copernicus_marine/sst_ostia/                 OSTIA L4 SST and sea ice fraction (daily), nearest cell.

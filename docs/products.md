@@ -130,7 +130,9 @@ away).
 
 ## `chlorophyll_noaa20`
 
-- **Source:** VIIRS NOAA-20 chlorophyll-a, near real time, daily, 4 km (`nesdisVHNnoaa20chlaDaily`), NOAA NESDIS, served by NOAA CoastWatch ERDDAP.
+- **Source:** VIIRS NOAA-20 chlorophyll-a, near real time, daily, 4 km (`noaacwN20VIIRSchlaDaily`), NOAA NESDIS, served by NOAA CoastWatch ERDDAP (`https://coastwatch.noaa.gov/erddap/`).
+  The dataset was `nesdisVHNnoaa20chlaDaily` on `coastwatch.pfeg.noaa.gov` until 29 November 2026, when that address began to answer
+  302 to this one; rows and InfluxDB points written before then carry the old name.
 - **What is sampled:** the nearest cell, and the mean and the valid fraction of a box 0.2 degree on a side (the cells within 0.1 degree of the ship).
 - **Update lag:** days to weeks. On 29 November 2026 the newest day on the server was 17 November (`product_age_days` 11.76).
   Cloud, low sun and ice leave most cells empty.
@@ -145,7 +147,7 @@ away).
 | `chlor_a_box_mean_mg_m3` | mg m-3 | mean of the box cells that have a value |
 | `chlor_a_box_valid_fraction` | 1 (0 to 1) | the part of the box cells that have a value |
 | `box_cells` | count | number of cells in the box |
-| `source` | text | `NOAA CoastWatch ERDDAP nesdisVHNnoaa20chlaDaily (VIIRS NOAA-20 NRT)` |
+| `source` | text | `NOAA CoastWatch ERDDAP noaacwN20VIIRSchlaDaily (VIIRS NOAA-20 NRT)` |
 
 In the real run at 60 S, 140 E the nearest cell was empty, the box mean was 0.1619 and the valid fraction was 0.1 (about one cell in ten of the 42 cells had a value).
 Do not treat an empty `chlor_a_mg_m3` next to a box mean as a fault: the nearest cell was simply cloudy.
