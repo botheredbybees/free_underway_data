@@ -63,6 +63,10 @@ def _setup(a):
     return cfg
 
 
+def _token_name(cfg):
+    return cfg.output["influx"].get("token_env", "INFLUX_TOKEN")
+
+
 def _names(cfg, a):
     names = list(cfg.products)
     if getattr(a, "products", None):
@@ -128,6 +132,8 @@ def main(argv=None):
     except (NoPosition, RuntimeError, requests.RequestException) as e:
         print(f"free-underway-data: nothing written: {e}")
         return 1
+    if cfg.output["influx"].get("enabled") and influx is None:        # on in the config, but nothing to write with: say so
+        results["influx"] = f"skipped: the token variable {_token_name(cfg)} is not set"
     if not a.dry_run:
         save_state(cfg.state_file, state)
         if cfg.output["netcdf"]:
@@ -151,6 +157,8 @@ def _check(cfg, names, voyage, now):
         status = 1
     for n, s in probe_sources(names).items():
         print(f"  {n}: {s}")
+    if cfg.output["influx"].get("enabled") and sinflux.from_config(cfg.output["influx"]) is None:
+        print(f"  influx: the token variable {_token_name(cfg)} is not set (output.influx.token_env)")
     if any(n in registry.NEEDS_ACCOUNT for n in names) and not os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME"):
         print("  copernicus: COPERNICUSMARINE_SERVICE_USERNAME / _PASSWORD are not set (see accounts.env_file)")
     return status

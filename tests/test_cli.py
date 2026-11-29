@@ -276,3 +276,47 @@ def test_the_backfill_message_names_what_is_wrong(tmp_path, monkeypatch, capsys)
     cfg = write_config(tmp_path, output={'root': str(tmp_path), 'influx': on})
     assert cli.main(['backfill', '--config', cfg, '--voyage', '202627VSATs']) == 1
     assert 'MY_TOKEN is not set' in capsys.readouterr().out
+
+
+def test_run_says_so_when_influx_is_on_but_its_token_variable_is_empty(tmp_path, monkeypatch, capsys):
+    make_voyage(tmp_path, '202627VSATs')
+    monkeypatch.setattr(registry, 'PRODUCTS', {'waves': waves_product})
+    on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
+    cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, output={'root': str(tmp_path), 'influx': on})
+    common = ['run', '--config', cfg, '--voyage', '202627VSATs', '--now', '2026-11-27T19:45:00Z']
+    for value in (None, ''):
+        if value is None:
+            monkeypatch.delenv('MY_TOKEN', raising=False)
+        else:
+            monkeypatch.setenv('MY_TOKEN', value)
+        assert cli.main(common + ['--dry-run']) == 0                      # the exit code does not change
+        out = capsys.readouterr().out
+        assert 'influx skipped: the token variable MY_TOKEN is not set' in out
+        assert out.index('waves ok') < out.index('influx skipped')
+    monkeypatch.setenv('MY_TOKEN', 'x')
+    monkeypatch.setattr(si, 'from_config', lambda c: FakeInflux())
+    assert cli.main(common) == 0 and 'skipped' not in capsys.readouterr().out
+
+
+def test_a_skipped_influx_is_not_counted_as_a_product_result(tmp_path, monkeypatch, capsys):
+    make_voyage(tmp_path, '202627VSATs')
+    fake_products(monkeypatch, bad=['waves'])
+    monkeypatch.delenv('MY_TOKEN', raising=False)
+    on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
+    cfg = write_config(tmp_path, position=LEGACY_CSV, products={'waves': {}}, output={'root': str(tmp_path), 'influx': on})
+    assert cli.main(['run', '--config', cfg, '--voyage', '202627VSATs', '--now', '2026-11-27T19:45:00Z']) == 1
+    assert 'influx skipped' in capsys.readouterr().out
+
+
+def test_check_names_an_unset_influx_token_variable(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv('MY_TOKEN', raising=False)
+    monkeypatch.setattr(cli, "probe_sources", lambda names: {n: "ok" for n in names})
+    on = {'enabled': True, 'url': 'http://influx.example:8086', 'org': 'O', 'token_env': 'MY_TOKEN'}
+    cfg = write_config(tmp_path, output={'root': str(tmp_path), 'influx': on})
+    cli.main(["check", "--config", cfg])
+    assert "influx: the token variable MY_TOKEN is not set (output.influx.token_env)" in capsys.readouterr().out
+    monkeypatch.setenv('MY_TOKEN', 'x')
+    cli.main(["check", "--config", cfg])
+    assert "influx:" not in capsys.readouterr().out
+    cli.main(["check", "--config", write_config(tmp_path)])               # influx off: nothing to say
+    assert "influx:" not in capsys.readouterr().out
