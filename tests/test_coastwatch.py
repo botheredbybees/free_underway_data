@@ -1,0 +1,67 @@
+import datetime as dt
+
+import pytest
+
+from free_underway_data.errors import ProductError
+from free_underway_data.sources.coastwatch import SST_COLUMNS, fetch_ocean_colour, fetch_sst
+
+
+UTC = dt.timezone.utc
+
+
+NOW = dt.datetime(2026, 11, 27, 19, 45, tzinfo=UTC)
+
+
+POS = (dt.datetime(2026, 11, 27, 19, 18, tzinfo=UTC), -43.26912, 147.56167)
+
+
+class FakeResponse:
+    def __init__(self, text):
+        self.text = text
+        self.content = text.encode()
+
+
+class FakeNet:
+    """Answers by the first matching fragment of the URL; records what was asked."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.urls = []
+        self.bytes = 0
+
+    def get(self, url):
+        self.urls.append(url)
+        for fragment, answer in self.answers:
+            if fragment in url:
+                if isinstance(answer, Exception):
+                    raise answer
+                return FakeResponse(answer)
+        raise ProductError(f'unexpected URL {url}')
+
+
+SST_CSV = ('time,latitude,longitude,analysed_sst,sea_ice_fraction\nUTC,degrees_north,degrees_east,degree_C,1\n'
+           '2026-11-24T09:00:00Z,-43.27,147.56,15.5,NaN\n2026-11-24T09:00:00Z,-43.28,147.57,15.3,NaN\n')
+
+
+def test_fetch_sst_mur_row():
+    net = FakeNet([('jplMURSST41', SST_CSV)])
+    [(sub, cols, row)] = fetch_sst(NOW, POS, net)
+    assert sub == 'sst_mur' and cols == SST_COLUMNS
+    assert row['sst_degC'] == '15.5' and row['sst_box_mean_degC'] == '15.4' and row['sea_ice_fraction'] == ''
+    assert row['product_valid_time_utc'] == '2026-11-24T09:00:00Z' and row['product_age_days'] == '3.45'
+    assert row['ship_latitude'] == '-43.26912'
+
+
+def test_fetch_sst_mur_refuses_kelvin():
+    net = FakeNet([('jplMURSST41', SST_CSV.replace('degree_C', 'K'))])
+    with pytest.raises(ProductError, match='units'):
+        fetch_sst(NOW, POS, net)
+
+
+def test_fetch_chlorophyll_noaa_keeps_cloud_gaps_empty():
+    csv_text = ('time,altitude,latitude,longitude,chlor_a\nUTC,m,degrees_north,degrees_east,mg m-3\n'
+                '2026-11-16T12:00:00Z,0.0,-43.27,147.56,NaN\n2026-11-16T12:00:00Z,0.0,-43.30,147.60,0.5\n')
+    [(sub, _, row)] = fetch_ocean_colour(NOW, POS, FakeNet([('nesdisVHNnoaa20chlaDaily', csv_text)]))
+    assert sub == 'chlorophyll_noaa20'
+    assert row['chlor_a_mg_m3'] == '' and row['chlor_a_box_mean_mg_m3'] == '0.5' and row['chlor_a_box_valid_fraction'] == '0.5'
+    assert row['product_age_days'] == '11.32'
