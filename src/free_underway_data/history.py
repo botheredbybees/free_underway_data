@@ -70,9 +70,20 @@ def _short(result, width=70):
     return result if len(result) <= width else result[: width - 3] + "..."
 
 
+TOLERANCE = dt.timedelta(minutes=90)        # how far a sample time may be from the nearest fix (position.make_track_reader)
+
+
+class Stop(Exception):
+    """The run cannot go on (a file or the state cannot be written): what is on disk says where it stopped."""
+
+
 def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=12, date_from=None, date_to=None, dry_run=False,
-                   ignore_limits=False, now=None, net=None, run=runner.run, say=print):
-    """Sample one voyage. Returns 0 when every sample worked (or was left alone on purpose), 1 when something failed."""
+                   ignore_limits=False, now=None, net=None, run=None, say=print):
+    """Sample one voyage. Returns 0 when every sample worked (or was left alone on purpose), 1 when something failed.
+
+    Each product of each sample is run on its own and written down as finished at once, with a mark made before it starts, so a
+    run that stops halfway is found next time ("unfinished") instead of being skipped or repeated unseen."""
+    run = run or runner.run
     now = now or dt.datetime.now(UTC).replace(microsecond=0)
     try:
         reader = make_track_reader(track_path)
@@ -81,7 +92,7 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
         return 1
     track = reader.track
     track_span = f"{track[0][0]:%Y-%m-%d} to {track[-1][0]:%Y-%m-%d}"
-    first, last = track[0][0], min(track[-1][0], now)
+    first, last = track[0][0] - TOLERANCE, min(track[-1][0] + TOLERANCE, now)       # a sample just past the end can still have a fix
     if date_from:
         first = max(first, date_from)
     if date_to:
@@ -95,7 +106,8 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
 
     no_history = {n: registry.HISTORY_START[n] for n in names if n in registry.HISTORY_START and not ignore_limits}
     say(f"free-underway-data {voyage}: track {track_span} ({len(track)} positions), "
-        + (f"asked for {first:%Y-%m-%d} to {last:%Y-%m-%d}, " if (date_from or date_to) else "")
+        + (f"asked for {date_from:%Y-%m-%d} to {date_to:%Y-%m-%d}, " if date_from and date_to else
+           f"from {date_from:%Y-%m-%d}, " if date_from else f"up to {date_to:%Y-%m-%d}, " if date_to else "")
         + f"{len(times)} sample(s) every {every} h, writing under {folder}")
     for n, start in sorted(no_history.items()):
         if times and times[-1].strftime("%Y-%m-%d") < start:
@@ -109,7 +121,7 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
         say("  no sample time falls inside the track")
         return 0
 
-    os.makedirs(os.path.join(folder), exist_ok=True)
+    os.makedirs(folder, exist_ok=True)
     net = net or Net()
     with state_lock(state_path) as got:
         if not got:
@@ -117,66 +129,88 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
             return 0
         state = load_state(state_path)
         done = state.setdefault("history_done", {})
-        errors, skipped, wrote = {}, {}, 0
-        no_position = 0
-        for t in times:
+        started = state.setdefault("history_started", [])
+
+        def save():
             try:
-                pos = reader(voyage_dir, t)
-            except NoPosition:
-                no_position += 1
-                continue
-            day = t.strftime("%Y-%m-%d")
-            todo = []
-            for n in names:
-                if iso(t) in done.get(n, []):
-                    continue
-                if n in no_history and day < no_history[n]:
-                    skipped[n] = skipped.get(n, 0) + 1
-                    continue
-                days_ours = {s[:10] for s in done.get(n, [])}
-                if day not in days_ours and any(os.path.exists(day_file(folder, k, t)) for k in registry.PRODUCT_FILES.get(n, (n,))):
-                    skipped[f"{n} (a file for that day is already there)"] = skipped.get(f"{n} (a file for that day is already there)", 0) + 1
-                    continue
-                todo.append(n)
-            if not todo:
-                continue
-            try:
-                results = run(t, voyage, out_root, todo, state, cache_dir=cache_dir, net=net, position=lambda _d, _t, p=pos: p,
-                              options=cfg.products, folder_name=folder_name, as_of=every, source_suffix=SUFFIX)
-            except (RuntimeError, OSError) as e:
                 save_state(state_path, state)
-                say(f"free-underway-data {voyage}: stopped at {t:%Y-%m-%d %H:%M}Z: {e}")
-                return 1
-            parts = []
-            for n in todo:
-                result = results.get(n, "error: no result")
-                if result.startswith("ok"):
-                    done.setdefault(n, []).append(iso(t))
-                    wrote += 1
-                    parts.append(f"{n} {result.split(' [')[0].replace(' row(s)', '')}")
-                else:
-                    errors.setdefault(n, []).append((iso(t), result))
-                    parts.append(f"{n} {_short(result)}")
-            save_state(state_path, state)
-            _prune_sea_ice(cache_dir, t)
-            say(f"  {t:%Y-%m-%d %H:%M}Z  " + "; ".join(parts))
-            sys.stdout.flush()
+            except OSError as e:
+                raise Stop(f"cannot save {state_path}: {e.strerror or e}") from None
+
+        errors, skipped, unfinished = {}, {}, []
+        wrote = no_position = 0
+        try:
+            for t in times:
+                try:
+                    pos = reader(voyage_dir, t)
+                except NoPosition:
+                    no_position += 1
+                    continue
+                day = t.strftime("%Y-%m-%d")
+                parts = []
+                for n in names:
+                    key = f"{n}|{iso(t)}"
+                    if iso(t) in done.get(n, []):
+                        continue
+                    if key in started:
+                        unfinished.append(key)
+                        continue
+                    if n in no_history and day < no_history[n]:
+                        skipped[n] = skipped.get(n, 0) + 1
+                        continue
+                    if day not in {s[:10] for s in done.get(n, [])} and any(
+                            os.path.exists(day_file(folder, k, t)) for k in registry.PRODUCT_FILES.get(n, (n,))):
+                        label = f"{n} (a file for that day is already there)"
+                        skipped[label] = skipped.get(label, 0) + 1
+                        continue
+                    started.append(key)
+                    save()                                   # the mark is on disk before anything is written
+                    try:
+                        results = run(t, voyage, out_root, [n], state, cache_dir=cache_dir, net=net,
+                                      position=lambda _d, _t, p=pos: p, options=cfg.products, folder_name=folder_name,
+                                      as_of=every, source_suffix=SUFFIX, readme_products=names)
+                    except (RuntimeError, OSError) as e:
+                        raise Stop(f"{e}; the mark stays, so the next run reports this sample as unfinished") from None
+                    result = results.get(n, "error: no result")
+                    started.remove(key)
+                    if result.startswith("ok"):
+                        done.setdefault(n, []).append(iso(t))
+                        wrote += 1
+                        parts.append(f"{n} {result.split(' [')[0].replace(' row(s)', '')}")
+                    else:
+                        errors.setdefault(n, []).append((iso(t), result))
+                        parts.append(f"{n} {_short(result)}")
+                    save()
+                if parts:
+                    _prune_sea_ice(cache_dir, t)
+                    say(f"  {t:%Y-%m-%d %H:%M}Z  " + "; ".join(parts))
+                    sys.stdout.flush()
+        except Stop as e:
+            say(f"free-underway-data {voyage}: stopped at {t:%Y-%m-%d %H:%M}Z: {e}")
+            return 1
 
     say(f"free-underway-data {voyage}: {wrote} product sample(s) written, {no_position} sample time(s) without a position, "
-        f"{sum(len(v) for v in errors.values())} failed")
+        f"{sum(len(v) for v in errors.values()) + len(unfinished)} failed")
     for n, count in sorted(skipped.items()):
         say(f"  skipped {count} sample(s) of {n}")
     for n, items in sorted(errors.items()):
         say(f"  {n}: {len(items)} failed; first: {items[0][0]} {_short(items[0][1], 110)}")
+    if unfinished:
+        say(f"  {len(unfinished)} sample(s) are unfinished: an earlier run stopped while writing them (first: {unfinished[0]}), so their files "
+            f"may be incomplete or already hold the rows. To do this voyage again, delete {voyage_dir} and {state_path}, then run the same command.")
     if errors:
         say("  Run the same command again to try the failed samples once more: the finished ones are not repeated.")
+    code = 1 if errors or unfinished else 0
     if wrote:
         _write_marker(folder, voyage, every, at_hour, names, no_history, now)
         if cfg.output["netcdf"]:
             from .sinks import netcdf
             cfg2 = dataclasses.replace(cfg, output=dict(cfg.output, root=out_root))
-            say(f"  netcdf {netcdf.build_after_run(cfg2, voyage, names, now)}")
-    return 1 if errors else 0
+            built = netcdf.build_after_run(cfg2, voyage, names, now)
+            say(f"  netcdf {built}")
+            if built.startswith("error"):
+                code = 1
+    return code
 
 
 def _write_marker(folder, voyage, every, at_hour, names, no_history, now):
@@ -186,8 +220,8 @@ def _write_marker(folder, voyage, every, at_hour, names, no_history, now):
             + (f" at {at_hour:02d}:00 UTC" if every >= 24 else "") + ".\n"
             "Each sample takes the ship's position from the voyage's track and asks each product for the data as it was at that time,\n"
             "so these rows describe the data as it is now, not as the ship had it then (Argo profiles have since been quality\n"
-            "controlled). Every row's `source` text ends with `[backfilled]`. Real-time delays are not imitated: a product's\n"
-            "age in these rows is shorter than it was on the ship.\n")
+            "controlled). Every row's `source` text ends with `[backfilled]`. A sample never uses data from after its own time; daily\n"
+            "products are used once a day old, as on the ship. Real-time delays of days are not imitated.\n")
     if no_history:
         text += "No data exists before these days, so those samples are missing: " + ", ".join(
             f"{n} (before {s})" for n, s in sorted(no_history.items())) + ".\n"

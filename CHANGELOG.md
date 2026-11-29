@@ -18,6 +18,9 @@ before you update ([docs/sops/update.md](docs/sops/update.md)).
   only the failed ones; a day file that was not written by `history` is never touched; the live state file is never used.
   Where a provider has no data for the days of a voyage (the four Copernicus products have short near-real-time archives) the product
   is skipped and the output says so (`--ignore-history-limits` tries anyway). See [History: files for past voyages](docs/sops/history-past-voyages.md).
+  A sample never uses data from after its own time: daily products are used once they are a day old. A run that stops while writing
+  is reported as unfinished at the next run instead of being skipped or repeated unseen. The track file's times must say they are UTC
+  (`Z`). `--out-root` may not be the configuration's live `output.root`.
   Nothing changes for the live commands: their requests to the data servers are exactly what they were.
 
 ## 0.1.1 - 2026-11-29

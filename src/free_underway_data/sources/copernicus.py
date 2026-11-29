@@ -9,6 +9,7 @@ from ..util import age_days, fnum
 
 
 CMEMS_WINDOW_DAYS = 6
+DAILY_LATENCY = dt.timedelta(days=1)     # sampling the past: the daily datasets are used once a day old
 def cmems_open(dataset_id, variables, lat, lon, now, days=CMEMS_WINDOW_DAYS, hours=None, box=0.3):
     """Lazy xarray dataset around the ship from the Copernicus Marine toolbox (only the chunks used are downloaded)."""
     try:
@@ -67,10 +68,10 @@ CURRENTS_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'adt_
                              'geostrophic_speed_m_s', 'geostrophic_direction_to_deg', 'source']
 
 
-def fetch_currents_sea_level(now, pos, net, open_fn=None, **_):
+def fetch_currents_sea_level(now, pos, net, open_fn=None, as_of=False, **_):
     open_fn = open_fn or cmems_open
     variables = ['adt', 'sla', 'ugos', 'vgos']
-    ds = open_fn(CURRENTS_DATASET, variables, pos[1], pos[2], now)
+    ds = open_fn(CURRENTS_DATASET, variables, pos[1], pos[2], now - DAILY_LATENCY if as_of else now)
     valid, v, _units = cmems_latest_point(ds, variables, pos[1], pos[2])
     u, w = v['ugos'], v['vgos']
     speed = math.hypot(u, w) if u is not None and w is not None else None
@@ -99,9 +100,9 @@ CHL_CMEMS_DATASET = 'cmems_obs-oc_glo_bgc-plankton_nrt_l3-multi-4km_P1D'
 CHL_CMEMS_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'chlor_a_mg_m3', 'source']
 
 
-def fetch_chlorophyll_copernicus(now, pos, net, open_fn=None, **_):
+def fetch_chlorophyll_copernicus(now, pos, net, open_fn=None, as_of=False, **_):
     open_fn = open_fn or cmems_open
-    ds = open_fn(CHL_CMEMS_DATASET, ['CHL'], pos[1], pos[2], now, days=10)
+    ds = open_fn(CHL_CMEMS_DATASET, ['CHL'], pos[1], pos[2], now - DAILY_LATENCY if as_of else now, days=10)
     valid, v, _units = cmems_latest_point(ds, ['CHL'], pos[1], pos[2])
     return [('chlorophyll_copernicus', CHL_CMEMS_COLUMNS,
              cmems_row(now, pos, valid, {'chlor_a_mg_m3': fnum(v['CHL'], 4)},
@@ -112,10 +113,10 @@ SST_OSTIA_DATASET = 'METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2'
 SST_OSTIA_COLUMNS = COMMON + ['product_valid_time_utc', 'product_age_days', 'sst_degC', 'sea_ice_fraction', 'source']
 
 
-def fetch_sst_ostia(now, pos, net, open_fn=None, **_):
+def fetch_sst_ostia(now, pos, net, open_fn=None, as_of=False, **_):
     open_fn = open_fn or cmems_open
     variables = ['analysed_sst', 'sea_ice_fraction']
-    ds = open_fn(SST_OSTIA_DATASET, variables, pos[1], pos[2], now)
+    ds = open_fn(SST_OSTIA_DATASET, variables, pos[1], pos[2], now - DAILY_LATENCY if as_of else now)
     valid, v, units = cmems_latest_point(ds, variables, pos[1], pos[2])
     sst = v['analysed_sst']
     if sst is not None:

@@ -107,11 +107,13 @@ def fetch_drifters(now, pos, net, state=None, options=None, as_of=False, **_):
     for f in new:
         code = f['platform_code']
         if code not in tracks:
-            if len(tracks) >= DRIFTER_MAX_TRACKS:
+            if len(tracks) >= (DRIFTER_MAX_TRACKS if not as_of else 1000):
                 continue                                  # the rest are looked at in the next run
             try:
                 tracks[code] = drifter_track(code, now, net, **({'until': now} if as_of else {}))
             except ProductError:
+                if as_of:
+                    raise                              # the sample is not finished: it is tried again, not skipped
                 tracks[code] = None                       # cannot check this drifter now: try again next run
         if tracks[code] is None:
             continue

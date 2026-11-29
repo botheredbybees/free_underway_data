@@ -177,12 +177,18 @@ def read_track(path):
         missing = [c for c in TRACK_COLUMNS if c not in (reader.fieldnames or [])]
         if missing:
             raise NoPosition(f"{path}: the header must have the columns {', '.join(TRACK_COLUMNS)}; missing: {', '.join(missing)}")
-        track = []
+        track, no_zone = [], 0
         for row in reader:
             try:
-                track.append(validate_position(_iso(row["time_utc"]), row["latitude"], row["longitude"]))
+                when = dt.datetime.fromisoformat((row["time_utc"] or "").strip().replace("Z", "+00:00"))
+                if when.tzinfo is None:       # a time with no zone would be read as this computer's local time: refuse it
+                    no_zone += 1
+                    continue
+                track.append(validate_position(when.astimezone(dt.timezone.utc), row["latitude"], row["longitude"]))
             except (ValueError, TypeError, NoPosition):
                 continue
+        if no_zone:
+            raise NoPosition(f"{path}: {no_zone} time(s) have no time zone. The times must be UTC and end in Z, like 2026-01-10T12:00:00Z")
     track.sort(key=lambda p: p[0])
     if not track:
         raise NoPosition(f"{path}: no usable position in the file")

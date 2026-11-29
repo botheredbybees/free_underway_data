@@ -88,16 +88,17 @@ def test_two_day_steps_and_the_allowed_intervals():
 NOW = T("2026-11-27T19:45:00Z")
 
 
-def test_mur_in_the_past_asks_for_the_days_up_to_the_sample_and_keeps_the_newest_not_after_it():
+def test_mur_in_the_past_asks_for_the_days_up_to_a_day_before_the_sample_and_keeps_the_newest_of_them():
     csv_text = ("time,latitude,longitude,analysed_sst,sea_ice_fraction\nUTC,degrees_north,degrees_east,degree_C,1\n"
                 "2026-11-22T09:00:00Z,-43.27,147.56,11.0,NaN\n2026-11-24T09:00:00Z,-43.27,147.56,12.0,NaN\n"
                 "2026-11-25T09:00:00Z,-43.27,147.56,99.0,NaN\n")
     net = FakeNet([("jplMURSST41", csv_text)])
     when = T("2026-11-24T12:00:00Z")
     [(_, _, row)] = coastwatch.fetch_sst(when, POS, net, as_of=24)
-    assert row["product_valid_time_utc"] == "2026-11-24T09:00:00Z" and row["sst_degC"] == "12"       # not the 25th: it is after the sample
+    # the sample is 24 Nov 12:00; a daily product is used only when a day old: the 22nd, not the 24th (its passes run to the end of that day)
+    assert row["product_valid_time_utc"] == "2026-11-22T09:00:00Z" and row["sst_degC"] == "11"
     from urllib.parse import unquote
-    assert "[(2026-11-19T12:00:00Z):(2026-11-24T12:00:00Z)]" in unquote(net.urls[0]) and "(last)" not in net.urls[0]
+    assert "[(2026-11-18T12:00:00Z):(2026-11-23T12:00:00Z)]" in unquote(net.urls[0]) and "(last)" not in net.urls[0]
 
 
 def test_a_live_run_still_asks_for_the_last_time():
@@ -330,3 +331,126 @@ def test_the_netcdf_files_are_built_at_the_end_when_the_config_asks_for_them(tmp
     cfg, tracks, out = history_setup(tmp_path, products=("waves",), netcdf=True)
     assert cli.main(args(cfg, tracks, out)) == 0
     assert seen == {"root": out, "voyage": "VOY01"} and "netcdf ok: 0 file(s)" in capsys.readouterr().out
+
+
+# --- found by the independent review of 0.2.0 ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("zone", ["Australia/Hobart", "UTC", "America/Los_Angeles"])
+def test_a_track_time_without_a_zone_is_refused_whatever_the_computers_time_zone(tmp_path, monkeypatch, zone):
+    import time
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        path = write_track(tmp_path / "v.csv", [("2025-11-26T12:00:00", -43, 147), ("2025-11-26T13:00:00Z", -43, 147)])
+        with pytest.raises(NoPosition, match="1 time.s. have no time zone.*end in Z"):
+            read_track(path)
+        ok = write_track(tmp_path / "ok.csv", [("2025-11-26T12:00:00Z", -43, 147), ("2025-11-26T23:00:00+11:00", -43, 147)])
+        assert [p[0] for p in read_track(ok)] == [T("2025-11-26T12:00:00Z"), T("2025-11-26T12:00:00Z")]       # an offset is understood
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_a_run_that_stops_while_writing_is_found_next_time_and_never_silently_skipped_or_repeated(tmp_path, monkeypatch, capsys):
+    calls = []
+    fake_table(monkeypatch, calls, names=("sea_ice", "waves"))
+    cfg, tracks, out = history_setup(tmp_path)
+    real_run = history.runner.run
+    state = {"fail": True}
+
+    def flaky(t, voyage, out_root, products, st, **kw):
+        if state["fail"] and products == ["waves"] and t == T("2026-01-11T12:00:00Z"):
+            raise RuntimeError("cannot write to x.csv: No space left on device")
+        return real_run(t, voyage, out_root, products, st, **kw)
+    monkeypatch.setattr(history.runner, "run", flaky)
+    assert cli.main(args(cfg, tracks, out)) == 1
+    said = capsys.readouterr().out
+    assert "stopped at 2026-01-11 12:00Z: cannot write to x.csv" in said and "the next run reports this sample as unfinished" in said
+    done = json.load(open(os.path.join(out, ".history_state", "VOY01.json")))["history_done"]
+    assert done["sea_ice"] == ["2026-01-10T12:00:00Z", "2026-01-11T12:00:00Z"] and done["waves"] == ["2026-01-10T12:00:00Z"]
+    state["fail"] = False
+    n = len(calls)
+    assert cli.main(args(cfg, tracks, out)) == 1                              # not 0: something is unfinished
+    said = capsys.readouterr().out
+    assert "1 sample(s) are unfinished" in said and "waves|2026-01-11T12:00:00Z" in said and "delete" in said
+    assert not any(c_[0] == "waves" and c_[1] == T("2026-01-11T12:00:00Z") for c_ in calls[n:])    # it is not repeated unseen
+    rows = open(os.path.join(out, "VOY01/satellite_and_argo_data/bremen_amsr2/sea_ice/sea_ice_2026-01-11.csv")).read().splitlines()
+    assert len(rows) == 2                                                     # sea_ice of that day: one row, not two
+
+
+def test_the_daily_copernicus_datasets_are_asked_up_to_a_day_before_the_sample_and_waves_up_to_the_sample():
+    from free_underway_data.sources import copernicus
+    asked = {}
+
+    def open_fn(dataset, variables, lat, lon, now, **kw):
+        asked[dataset] = now
+        raise ProductError("stop here")
+    when = T("2025-03-10T12:00:00Z")
+    for fetch in (copernicus.fetch_currents_sea_level, copernicus.fetch_waves, copernicus.fetch_chlorophyll_copernicus, copernicus.fetch_sst_ostia):
+        with pytest.raises(ProductError):
+            fetch(when, POS, None, open_fn=open_fn, as_of=24)
+    assert asked[copernicus.CURRENTS_DATASET] == T("2025-03-09T12:00:00Z") == asked[copernicus.CHL_CMEMS_DATASET] == asked[copernicus.SST_OSTIA_DATASET]
+    assert asked[copernicus.WAVES_DATASET] == when
+    asked.clear()
+    with pytest.raises(ProductError):
+        copernicus.fetch_currents_sea_level(when, POS, None, open_fn=open_fn)
+    assert asked[copernicus.CURRENTS_DATASET] == when                          # a live run is unchanged
+
+
+def test_a_drifter_whose_track_cannot_be_fetched_fails_the_sample_when_sampling_the_past_and_is_skipped_live(monkeypatch):
+    fix = {"platform_code": "1", "time": "2026-11-27T10:00:00Z", "latitude": "-45", "longitude": "150", "distance_km": 5.0}
+    monkeypatch.setattr(osmc, "drifter_fixes_in_range", lambda *a, **k: [fix])
+
+    def no_track(*a, **k):
+        raise ProductError("HTTP 500")
+    monkeypatch.setattr(osmc, "drifter_track", no_track)
+    assert osmc.fetch_drifters(NOW, POS, None, state={}) == []                  # live: tried again at the next run
+    with pytest.raises(ProductError):
+        osmc.fetch_drifters(NOW, POS, None, state={}, as_of=24)                 # past: the next sample would not see it
+
+
+def test_the_output_folder_may_not_be_the_live_one(tmp_path, monkeypatch, capsys):
+    fake_table(monkeypatch, [])
+    cfg, tracks, _ = history_setup(tmp_path)
+    assert cli.main(args(cfg, tracks, str(tmp_path / "live"))) == 2
+    assert "is the folder the live job writes" in capsys.readouterr().out and not os.path.exists(tmp_path / "live")
+
+
+def test_from_after_to_and_a_stray_file_and_a_skipped_single_file(tmp_path, monkeypatch, capsys):
+    fake_table(monkeypatch, [])
+    cfg, tracks, out = history_setup(tmp_path, skip_voyages=["VOY01"])
+    assert cli.main(args(cfg, tracks, out, "--from", "2026-01-12", "--to", "2026-01-11")) == 2
+    assert "--from 2026-01-12 is later than --to 2026-01-11" in capsys.readouterr().out
+    (tmp_path / "tracks" / "notes about tracks.csv").write_text("x")
+    assert cli.main(args(cfg, tracks, out)) == 2                               # only VOY01 is there, and it is skipped
+    said = capsys.readouterr().out
+    assert "left out, not named like a voyage ID" in said and "listed under skip_voyages" in said and "no track file to do" in said
+    assert cli.main(args(cfg, str(tmp_path / "tracks" / "VOY01.csv"), out)) == 0   # a single file named by the user is done
+    assert cli.main(args(cfg, tracks, out, "--every", "6", "--at-hour", "9", "--voyage", "VOY01", "--dry-run")) == 0
+    assert "--at-hour is used only when --every is 24 or more" in capsys.readouterr().out
+
+
+def test_a_sample_just_past_the_end_of_the_track_is_kept_when_a_fix_is_near_enough(tmp_path, monkeypatch):
+    calls = []
+    fake_table(monkeypatch, calls, names=("waves",))
+    cfg, tracks, out = history_setup(tmp_path, products=("waves",))
+    write_track(tmp_path / "tracks" / "VOY01.csv", hourly("2026-01-10T00:00:00Z", 12) + [("2026-01-10T11:30:00Z", -60.2, 140.0)])  # ends 11:30
+    assert cli.main(args(cfg, tracks, out)) == 0
+    assert [c[1] for c in calls] == [T("2026-01-10T12:00:00Z")]
+
+
+def test_the_readme_lists_every_product_even_when_the_first_sample_skipped_one(tmp_path, monkeypatch):
+    fake_table(monkeypatch, [], names=("sea_ice", "currents_sea_level"))
+    cfg, tracks, out = history_setup(tmp_path, products=("sea_ice", "currents_sea_level"))
+    write_track(tmp_path / "tracks" / "VOY01.csv", hourly("2024-06-29T00:00:00Z", 24 * 4))
+    assert cli.main(args(cfg, tracks, out)) == 0
+    assert "Absolute dynamic topography" in open(os.path.join(out, "VOY01/satellite_and_argo_data/README.txt")).read()
+
+
+def test_a_netcdf_build_that_fails_makes_the_exit_code_1(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("netCDF4")
+    fake_table(monkeypatch, [], names=("waves",))
+    from free_underway_data.sinks import netcdf
+    monkeypatch.setattr(netcdf, "build_after_run", lambda *a: "error: boom")
+    cfg, tracks, out = history_setup(tmp_path, products=("waves",), netcdf=True)
+    assert cli.main(args(cfg, tracks, out)) == 1

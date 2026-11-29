@@ -22,7 +22,7 @@ def unwritable_reason(folder):
 
 
 def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_DIR, net=None, position=None, influx=None, options=None,
-        folder_name='satellite_and_argo_data', influx_enabled=False, as_of=False, source_suffix=''):
+        folder_name='satellite_and_argo_data', influx_enabled=False, as_of=False, source_suffix='', readme_products=None):
     """Run the products once. Returns {product: 'ok: ...' | 'error: ...'}; with an `influx` writer the rows are also sent to
     InfluxDB (result key 'influx'; a failure there is reported and does not undo the CSV rows).
 
@@ -76,7 +76,7 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
                 for (path, columns), batch in batches.items():
                     append_rows(path, list(columns), batch)
                 if rows:
-                    write_readme(folder, products, influx_enabled)
+                    write_readme(folder, readme_products or products, influx_enabled)
             except OSError as e:
                 raise RuntimeError(f'cannot write to {e.filename or folder}: {e.strerror or e}') from None
         note = state.get('notes', {}).pop(name, None)

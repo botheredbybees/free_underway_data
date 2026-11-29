@@ -19,6 +19,7 @@ def _unit_key(text):
 
     The `^` is kept on purpose: `mg m^3` (a positive exponent) is a different unit and must not pass for `mg m^-3`."""
     return ''.join(c for c in str(text).lower() if c not in ' .*')
+DAILY_LATENCY = dt.timedelta(days=1)    # sampling the past: a daily product is used only once it is a day old, as on the ship
 SST_HISTORY_DAYS = 5          # asking for the past: the newest product in this many days up to the sample time
 CHL_HISTORY_DAYS = 10         # ocean colour has more gaps
 
@@ -29,15 +30,17 @@ def _time_selector(now, as_of, days):
     if not as_of:
         return '(last)'
     stamp = lambda t: t.strftime('%Y-%m-%dT%H:%M:%SZ')
-    return f'({stamp(now - dt.timedelta(days=days))}):({stamp(now)})'
+    end = now - DAILY_LATENCY
+    return f'({stamp(end - dt.timedelta(days=days))}):({stamp(end)})'
 
 
 def _newest_time(rows, now, as_of):
-    """The rows of the newest time that is not after `now`, when several days were asked for. ERDDAP moves the end of a time
-    range to the nearest time it has, which can be a day AFTER `now` where the data has gaps: such rows are dropped here."""
+    """The rows of the newest time that is at least a day before `now`, when several days were asked for. ERDDAP moves the end of
+    a time range to the nearest time it has, which can be a day AFTER the end asked for where the data has gaps: such rows are
+    dropped here. A day of delay is kept because a daily product stamped for noon is made from passes up to the end of that day."""
     if not as_of or not rows:
         return rows
-    limit = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+    limit = (now - DAILY_LATENCY).strftime('%Y-%m-%dT%H:%M:%SZ')
     rows = [r for r in rows if r['time'] <= limit]          # ISO times of one format sort as text
     if not rows:
         return rows

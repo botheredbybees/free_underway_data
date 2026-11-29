@@ -23,14 +23,16 @@ Every row ends its `source` text with `[backfilled]`, and each voyage's `satelli
 saying how the files were made. These are rows for **the data as it is now**, not as the ship had it then:
 
 - Argo profiles have since been quality controlled, so a row can differ from what a live run would have written.
-- Real-time delays are not imitated. A backfilled MUR sea surface temperature is the one valid a few hours before the sample;
-  the live job's was a day old. The `product_age_days` column is shorter than it was on the ship.
+- A sample never uses data from after its own time. The daily products (MUR, VIIRS, and the daily Copernicus datasets) are used
+  once they are a day old, about as old as they are on the ship, because a daily map is made from passes up to the end of its day.
+  Argo, drifters and the wave model are used up to the sample time. A few real-time delays are not imitated (a product that reached the
+  ship three days late was a day old here), so `product_age_days` is the same or shorter than it was on the ship.
 - Each product keeps a limited archive. Where a provider has no data for a day, the tool skips that product for that day and says so:
 
 | Product | Data exists from |
 |---|---|
 | `sea_ice`, `sst_mur`, `argo`, `argo_bgc`, `drifters` | The providers' archives start long before any voyage (sea ice maps for 2023, 2024 and 2025 were fetched to check) |
-| `chlorophyll_noaa20` | 2021-08-26, but with gaps: some months have only a few days, and the row's `product_age_days` shows how old the product used is (ten days at most; a longer gap gives an error for that day) |
+| `chlorophyll_noaa20` | 2021-08-26, but with gaps: some months have only a few days, and the row's `product_age_days` shows how old the product used is (it can be two weeks or more in a gappy month; empty values are normal in cloud) |
 | `waves` | 2022-11-01 |
 | `sst_ostia` | 2024-01-17 |
 | `currents_sea_level` | 2024-07-01 |
@@ -45,7 +47,7 @@ provider later extends an archive, add `--ignore-history-limits` to try the earl
 |---|---|
 | The tool, version 0.2.0 or newer | [Install](install.md) or [Update](update.md). `free-underway-data --version` tells you. |
 | A **track file** for each voyage | A CSV with the header `time_utc,latitude,longitude`: one line for each hour of the voyage, the time in UTC like `2025-11-26T12:00:00Z`, the position in decimal degrees (east and north positive). Where it comes from is up to your ship: usually the merged one-minute file, one fix for each whole hour. Lines that are not a time and a valid position are ignored. |
-| A configuration file | The one the scheduled job uses will do. Only `products`, `metadata`, `accounts`, `skip_voyages`, `output.folder` and `output.netcdf` are read. The voyage and position settings are not used. |
+| A configuration file | The one the scheduled job uses will do, but give `--out-root` a different folder from its `output.root` (that is refused). Only `products`, `metadata`, `accounts`, `skip_voyages`, `output.folder` and `output.netcdf` are read. The voyage and position settings are not used. |
 | A folder with room to work in | Its own folder (this SOP uses `~/backfill/out`), **not** the folder with the voyages. Measured: three days of a voyage came to 1.1 MB (half of it Argo, half NetCDF), so a 70-day voyage is of the order of 25 MB. The sea ice maps it downloads as it goes (about 1 MB a day) are removed once they are a week older than the sample. |
 | Optional: the Copernicus account | See [Credentials](credentials.md). Without it the four Copernicus products fail at every sample. Leave them out with `--products` if you have no account. |
 | A decision: how often | One sample a day at 12:00 UTC is the default (`--every 24 --at-hour 12`). `--every 3` is a sample each three hours, like the live job, and takes eight times as long. |
@@ -186,8 +188,12 @@ provider later extends an archive, add `--ignore-history-limits` to try the earl
 | `N sample time(s) without a position` | The track has a gap longer than 90 minutes at those times. | Normal for a gap in the logging. Those days have no row. |
 | `skipped N sample(s) of waves (a file for that day is already there)` | The day file exists and was not made by this command (for example a live file). | Nothing: it was left alone on purpose. |
 | `currents_sea_level: the provider has no data before 2024-07-01 ...` | The product has no archive for those days. | Nothing. `BACKFILLED.txt` lists it. |
-| `chlorophyll_noaa20 error: ... no cells` for some days | The product has no day in the ten days before the sample. | Normal in months with gaps. Run again later, or leave the days empty. |
+| `chlorophyll_noaa20 error: ... no cells` for some days | The product has no day at all before the sample in the range asked for. | Normal in months with gaps. Run again later, or leave the days empty. |
 | A Copernicus product fails at every sample | No account, a wrong password, or no internet. | [Credentials](credentials.md); check `COPERNICUSMARINE_SERVICE_USERNAME` is set by the file named in `accounts.env_file`. |
+| `N sample(s) are unfinished: an earlier run stopped while writing them ...` (exit 1) | A run was killed, or the disk was full, while a product's file was being written, so that file may be incomplete or may already hold the rows. History does not guess: it tells you instead of skipping or repeating the sample. | Do what the message says: delete the voyage's folder and its state file under `.history_state`, then run the same command (a voyage takes minutes). |
+| `N time(s) have no time zone. The times must be UTC and end in Z` | The track file's times do not say their time zone; read as the computer's local time they would be hours out. | Write the times like `2026-01-10T12:00:00Z`. |
+| `--out-root ... is the folder the live job writes` (exit 2) | The output folder you named is the configuration's `output.root`. | Use a folder of your own and copy afterwards (step 8). |
+| `left out, not named like a voyage ID` / `left out, listed under skip_voyages` | A file in the tracks folder is not named like a voyage, or the configuration says to skip the voyage. | Rename the file, or name the voyage with `--voyage` to do it anyway. |
 | `another history run is already using ...; nothing done` | Another run of the same voyage is going, or died leaving the lock. | Wait for it. Locks go away when the process ends. |
 | `stopped at 2025-12-03 12:00Z: cannot write to ...` | The folder is full or not writable. | Free space or fix the permissions, then run the same command again. |
 | You want to do a voyage again from the start | | Delete `~/backfill/out/<voyage>` and `~/backfill/out/.history_state/<voyage>.json`, then run it. |

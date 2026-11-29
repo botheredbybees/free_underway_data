@@ -64,7 +64,7 @@ def build_parser():
     h.add_argument("--out-root", required=True, help="the folder that receives <voyage>/<output.folder>/ (never the live folder by default)")
     h.add_argument("--voyage", help="one voyage ID (default: every track file in the folder, except the config's skip_voyages)")
     h.add_argument("--every", type=int, default=24, help="hours between samples: 1, 2, 3, 4, 6, 8, 12, or a multiple of 24 (default 24)")
-    h.add_argument("--at-hour", type=int, default=12, help="UTC hour of the daily sample when --every is 24 or more (default 12)")
+    h.add_argument("--at-hour", type=int, default=None, help="UTC hour of the daily sample when --every is 24 or more (default 12)")
     h.add_argument("--from", dest="date_from", help="first day to sample, YYYY-MM-DD (default: the start of the track)")
     h.add_argument("--to", dest="date_to", help="last day to sample, YYYY-MM-DD (default: the end of the track)")
     h.add_argument("--products", help="comma-separated subset of the enabled products")
@@ -153,10 +153,11 @@ def main(argv=None):
 
 def _history(a, cfg, names, now):
     problems = []
+    at_hour = 12 if a.at_hour is None else a.at_hour
     if not history.every_is_valid(a.every):
         problems.append(f"--every {a.every} must be 1, 2, 3, 4, 6, 8 or 12 (hours in a day), or a multiple of 24")
-    if not 0 <= a.at_hour <= 23:
-        problems.append(f"--at-hour {a.at_hour} must be 0 to 23")
+    if not 0 <= at_hour <= 23:
+        problems.append(f"--at-hour {at_hour} must be 0 to 23")
     days = {}
     for flag, text in (("--from", a.date_from), ("--to", a.date_to)):
         if text:
@@ -164,30 +165,44 @@ def _history(a, cfg, names, now):
                 days[flag] = dt.datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=dt.timezone.utc)
             except ValueError:
                 problems.append(f"{flag} {text!r} must look like 2026-11-29")
+    if len(days) == 2 and days["--from"] > days["--to"]:
+        problems.append(f"--from {a.date_from} is later than --to {a.date_to}")
     if not os.path.exists(a.tracks):
         problems.append(f"--tracks {a.tracks!r} does not exist")
+    out_root = os.path.abspath(os.path.expanduser(a.out_root))
+    live_root = os.path.abspath(os.path.expanduser(cfg.output["root"]))
+    if os.path.realpath(out_root) == os.path.realpath(live_root):
+        problems.append(f"--out-root {a.out_root!r} is the folder the live job writes (output.root in the configuration): use a folder "
+                        "of your own, and copy the files into the voyage folders afterwards (docs/sops/history-past-voyages.md)")
     if problems:
         print("free-underway-data: configuration error:\n" + "\n".join(f"- {p}" for p in problems))
         return 2
+    if a.every < 24 and a.at_hour is not None:
+        print(f"note: --at-hour is used only when --every is 24 or more; ignored for --every {a.every}")
     pairs = history.voyages_in(a.tracks)
-    if os.path.isfile(a.tracks) and a.voyage:
-        pairs = [(a.voyage, a.tracks)]
+    if os.path.isfile(a.tracks):
+        pairs = [(a.voyage or pairs[0][0], a.tracks)]
     elif a.voyage:
         pairs = [p for p in pairs if p[0] == a.voyage]
     else:
-        pairs = [p for p in pairs if p[0] not in cfg.skip_voyages]
+        stray = [v for v, _ in pairs if not VOYAGE_RE.fullmatch(v)]
+        if stray:
+            print(f"warning: left out, not named like a voyage ID (letters, digits and underscore): {', '.join(sorted(stray))}.csv")
+        left_out = [v for v, _ in pairs if v in cfg.skip_voyages]
+        if left_out:
+            print(f"note: left out, listed under skip_voyages in the configuration (name one with --voyage to do it anyway): {', '.join(left_out)}")
+        pairs = [p for p in pairs if VOYAGE_RE.fullmatch(p[0]) and p[0] not in cfg.skip_voyages]
     bad = [v for v, _ in pairs if not VOYAGE_RE.fullmatch(v)]
     if bad or not pairs:
         print("free-underway-data: configuration error:\n- " + (f"not voyage IDs (letters, digits and underscore only): {bad}" if bad
-                                                                else f"no track file found in {a.tracks!r}" + (f" for {a.voyage!r}" if a.voyage else "")))
+                                                                else f"no track file to do in {a.tracks!r}" + (f" for {a.voyage!r}" if a.voyage else "")))
         return 2
-    out_root = os.path.abspath(os.path.expanduser(a.out_root))
     if any(n in registry.NEEDS_ACCOUNT for n in names) and not os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME") and not a.dry_run:
         print("warning: the Copernicus account is not set (accounts.env_file): those products will fail at every sample; "
               "leave them out with --products or fix the account file")
     code = 0
     for voyage, path in pairs:
-        code = max(code, history.history_voyage(cfg, voyage, path, names, out_root, every=a.every, at_hour=a.at_hour,
+        code = max(code, history.history_voyage(cfg, voyage, path, names, out_root, every=a.every, at_hour=at_hour,
                                                 date_from=days.get("--from"), date_to=days.get("--to"), dry_run=a.dry_run,
                                                 ignore_limits=a.ignore_history_limits, now=now))
     return code
