@@ -18,7 +18,7 @@ import sys
 import pytest
 
 LEGACY = os.environ.get("LEGACY_SIDECAR_DIR")
-pytestmark = pytest.mark.skipif(not LEGACY, reason="set LEGACY_SIDECAR_DIR to the directory holding the legacy script")
+pytestmark = pytest.mark.skipif(not LEGACY, reason="maintainers only: needs the original script this tool grew out of (CONTRIBUTING.md); contributors can ignore this skip")
 
 from free_underway_data import registry, runner  # noqa: E402
 from free_underway_data.errors import ProductError as PackageProductError  # noqa: E402

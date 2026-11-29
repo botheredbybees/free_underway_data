@@ -15,8 +15,34 @@ uv pip install --python .venv/bin/python -e '.[dev,cf]'
 .venv/bin/pytest -q
 ```
 
-Tests that need the internet are skipped by default (`-m network` runs them). The golden tests skip unless their
-environment variable is set. The CF tests build tiny files in a temporary folder and need no network.
+A normal run ends with a line like `618 passed, 12 skipped, 14 deselected`. That is a clean result:
+
+- **14 deselected** are the live tests, which call the real servers and are left out unless you ask (`-m network`, below).
+- **12 skipped** are the golden tests. They compare this tool's CSV files byte for byte with the older single-file script it grew
+  out of, so they need a copy of that script (`LEGACY_SIDECAR_DIR=<folder> .venv/bin/pytest tests/golden`). Only the maintainers
+  have it. The recorded server answers they use are in `tests/golden/responses/`, and the other tests use them too, so you lose no
+  coverage of your own change by leaving the golden tests skipped.
+
+The CF tests build tiny files in a temporary folder and need no network.
+
+## Add a test
+
+Put a test for a new source in `tests/test_<source>.py`, next to the existing ones, and a test for any behaviour you change in
+the test file of the module you changed. The pattern for a source is the one in `tests/test_coastwatch.py`:
+
+1. Make a fake network object whose `get(url)` returns recorded text for the first URL fragment that matches (the `FakeNet`
+   class at the top of that file; copy it).
+2. Call the fetch function with a fixed `now` and a fixed position, so the answer never depends on the clock.
+3. Assert on the row it returns, and also on the URL it asked for: a wrong box or dataset name returns a believable row from the
+   wrong place, and only the URL check catches it.
+4. Add a case for each way the source can go wrong (wrong unit, no cells, an error answer). A source problem must raise
+   `ProductError` with a plain message.
+
+Then run `.venv/bin/pytest -q`. `tests/test_registration.py` fails if a new product is missing from the InfluxDB file list, the NetCDF
+descriptions or the server-address list that `check` probes (products that need an account are exempt from the last), so a
+forgotten registration shows up there. [Add a source](sops/add-a-source.md) walks through the whole
+change, including where each registration goes. A test you write should fail when the code it covers is broken: break the code on
+purpose once, see the test fail, then restore it.
 
 ## Check a NetCDF file against the CF conventions
 
