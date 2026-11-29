@@ -128,11 +128,13 @@ def test_a_new_voyage_without_a_position_file_yet_is_not_a_failure(tmp_path, mon
 
 
 def test_main_fails_loudly_when_openvdm_gives_no_voyage(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(requests, 'get', lambda url, timeout: JsonResp('<html>maintenance</html>'))
+    asked = []
+    monkeypatch.setattr(requests, 'get', lambda url, timeout: asked.append(url) or JsonResp('<html>maintenance</html>'))
     cfg = write_config(tmp_path, voyage={'source': 'openvdm', 'url': 'http://openvdm.example/getCruiseID'},
                        products={'waves': {}}, state_file=str(tmp_path / 's.json'))
     rc = cli.main(['run', '--config', cfg, '--products', 'waves'])
     assert rc == 1 and 'nothing written' in capsys.readouterr().out
+    assert asked == ['http://openvdm.example/getCruiseID']      # the stub was really used: an unreachable host would also exit 1
 
 
 def parse(line):
