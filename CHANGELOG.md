@@ -123,6 +123,9 @@ The first release.
   range-checked.
 - The Bremen map check refused BigTIFF files (`II+\x00`, `MM\x00+`) as "not a TIFF map"; the classic and the BigTIFF signatures,
   in both byte orders, are now accepted (a web page still is not).
+- The `chlor_a` unit check was an exact text match, so a respelling of the same unit stopped the product. The unit text is now
+  compared in lower case without spaces, `^`, `.` and `*`, and `mg m^-3`, `mg m-3`, `mg/m3` and `mgm3` are accepted; a different
+  unit (`ug/L`, `K`) is still refused.
 
 ### Known limitations
 
