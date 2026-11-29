@@ -31,6 +31,7 @@
 # pole, and every cell within about 91 km of it holds 120, so a ship there gets no concentration (the same as land).
 # Concentration is 0 to 100 and a cell below SEA_ICE_EDGE_PCT counts as open water for the edge distance.
 import datetime as dt
+import fnmatch
 import math
 import os
 
@@ -79,14 +80,24 @@ def find_bremen_file(now, net, cache_dir, hemisphere='antarctic'):
     raise ProductError(f'no Bremen AMSR2 file in the last {BREMEN_MAX_LAG_DAYS} days')
 
 
+OWN_FILES = ('asi-AMSR2-*.tif', 'asi-AMSR2-*.tif.part')       # what find_bremen_file writes; nothing else in cache_dir is ours
+
+
 def prune_cache(cache_dir, now, keep_days=7):
+    """Delete the sea ice files this module downloaded more than keep_days ago. Other files in cache_dir are never touched."""
     try:
-        for name in os.listdir(cache_dir):
-            p = os.path.join(cache_dir, name)
-            if now.timestamp() - os.path.getmtime(p) > keep_days * 86400:
-                os.remove(p)
+        names = os.listdir(cache_dir)
     except OSError:
-        pass
+        return
+    for name in names:
+        if not any(fnmatch.fnmatchcase(name, pattern) for pattern in OWN_FILES):
+            continue
+        p = os.path.join(cache_dir, name)
+        try:
+            if os.path.isfile(p) and now.timestamp() - os.path.getmtime(p) > keep_days * 86400:
+                os.remove(p)
+        except OSError:
+            continue
 
 
 def read_bremen_tif(path):

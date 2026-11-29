@@ -7,7 +7,8 @@ the files and a re-run is harmless (a point with the same measurement, tags and 
 Layout (the bucket and org come from the configuration; the bucket defaults to satellite_context):
   * the position-sampled products (sea_ice, sst_mur, sst_ostia, chlorophyll_noaa20, chlorophyll_copernicus, currents_sea_level, waves)
     are one measurement each, stamped with the time of the ship position they were sampled at, so they overlay the ship's sensors;
-    tags voyage and dataset; fields are the CSV's numbers, the product age and the ship position, plus the product's valid time as text;
+    tags voyage and dataset (sea_ice: asi-AMSR2-s3125-v5.4 for the Antarctic grid, asi-AMSR2-n3125-v5.4 for a row whose source says
+    "(Arctic grid)"); fields are the CSV's numbers, the product age and the ship position, plus the product's valid time as text;
   * Argo is stamped with the time of the profile: argo_profiles and argo_bgc_profiles hold one point per profile (summary), argo_levels
     and argo_bgc_levels one point per level (the time is the profile time plus the pressure in microseconds-of-a-dbar, 1 dbar = 1 us,
     so levels of a profile do not overwrite each other); tags voyage, platform_number, data_mode (and platform_type, wmo_inst_type on
@@ -26,6 +27,7 @@ from ._lineproto import escape_tag
 
 BATCH = 5000
 
+ARCTIC_SEA_ICE_DATASET = 'asi-AMSR2-n3125-v5.4'      # the Antarctic dataset, asi-AMSR2-s3125-v5.4, is the SPEC default
 SHIP = ['ship_latitude', 'ship_longitude', 'product_age_days']
 # product -> measurement, time column, tags (CSV columns), constant tags, float fields, int fields, string fields
 SPEC = {
@@ -119,6 +121,8 @@ def line_for_row(product, row, voyage):
             return None
         ns += int(round(pres * 1000))          # 1 dbar = 1 microsecond: distinct, ordered, and the same on every re-run
     tags = {'voyage': voyage, **spec['const']}
+    if product == 'sea_ice' and (row.get('source') or '').strip().endswith('(Arctic grid)'):
+        tags['dataset'] = ARCTIC_SEA_ICE_DATASET            # the CSV's source text names the grid the row was read from
     for t in spec['tags']:
         if row.get(t, '') != '':
             tags[t] = row[t]

@@ -257,3 +257,13 @@ def test_escape_tag_escapes_backslash_comma_equals_and_space_and_turns_a_number_
     assert escape_tag('a=b') == 'a\\=b'
     assert escape_tag('a b') == 'a\\ b'
     assert escape_tag(5905558) == '5905558'
+
+
+def test_an_arctic_sea_ice_point_carries_the_arctic_dataset_tag_and_an_antarctic_one_the_antarctic_tag():
+    arctic = dict(SEA_ICE, source='Bremen AMSR2 3.125 km v5.4 (Arctic grid)', ship_latitude='78.5')
+    _, tags, _, _ = parse(si.line_for_row('sea_ice', arctic, '202627VSATs'))
+    assert tags == {'voyage': '202627VSATs', 'dataset': 'asi-AMSR2-n3125-v5.4'}
+    _, tags, _, _ = parse(si.line_for_row('sea_ice', SEA_ICE, '202627VSATs'))
+    assert tags['dataset'] == 'asi-AMSR2-s3125-v5.4'
+    _, tags, _, _ = parse(si.line_for_row('sea_ice', {k: v for k, v in arctic.items() if k != 'source'}, '202627VSATs'))
+    assert tags['dataset'] == 'asi-AMSR2-s3125-v5.4'                 # an old file without the column is Antarctic

@@ -86,7 +86,7 @@ Rules that hold for every product:
   outside it (in the check run at 45 S, 100 E) the concentration is empty and the distance to the edge is still given. Where the
   ship is on land, or in the hole at the North Pole that the satellite cannot see (about 90 km round the pole), the concentration
   is empty. For a ship that never goes near ice, leave the product out.
-- **Files:** `bremen_amsr2/sea_ice/sea_ice_<date>.csv`. One row per run. The file that was downloaded is kept in `cache_dir` for seven days.
+- **Files:** `bremen_amsr2/sea_ice/sea_ice_<date>.csv`. One row per run. The file that was downloaded is kept in `cache_dir` for seven days, then deleted; the tool deletes only its own downloads (`asi-AMSR2-*.tif` and their `.part` temporaries), so `cache_dir` may be a folder that holds other files. In InfluxDB the points carry the tag `dataset=asi-AMSR2-s3125-v5.4` for the Antarctic grid and `dataset=asi-AMSR2-n3125-v5.4` for a row read from the Arctic grid (its `source` ends `(Arctic grid)`).
 
 | Column | Unit | Meaning |
 |---|---|---|

@@ -239,3 +239,21 @@ def test_real_arctic_file_gives_a_number_at_85_north(tmp_path):
     assert (now.date() - day).days <= bremen.BREMEN_MAX_LAG_DAYS
     assert isinstance(conc, float) and 0.0 <= conc <= 100.0
     assert isinstance(dist, float)
+
+
+def test_the_cache_cleaner_deletes_only_old_sea_ice_downloads_and_leaves_other_files_alone(tmp_path):
+    import os
+    now = dt.datetime(2026, 11, 29, 12, 0, tzinfo=dt.timezone.utc)
+    old = now.timestamp() - 30 * 86400
+    names = {'asi-AMSR2-s3125-20261101-v5.4.tif': True, 'asi-AMSR2-n3125-20261101-v5.4.tif': True,
+             'asi-AMSR2-s3125-20261102-v5.4.tif.part': True, 'important_notes.txt': False, 'aaa_old.dat': False,
+             'asi-AMSR2-s3125-20261101-v5.4.tif.bak': False, 'my-asi-AMSR2-s3125.tif': False, 'asi-AMSR2-.csv': False}
+    for name in names:
+        (tmp_path / name).write_text('x')
+        os.utime(tmp_path / name, (old, old))
+    (tmp_path / 'asi-AMSR2-s3125-20261128-v5.4.tif').write_text('new')            # recent: kept
+    (tmp_path / 'subdir').mkdir()
+    os.utime(tmp_path / 'subdir', (old, old))
+    bremen.prune_cache(str(tmp_path), now)
+    left = {p.name for p in tmp_path.iterdir()}
+    assert left == {n for n, ours in names.items() if not ours} | {'asi-AMSR2-s3125-20261128-v5.4.tif', 'subdir'}

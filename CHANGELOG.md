@@ -50,6 +50,10 @@ The first release.
 - A failure part-way through an Argo (core or BGC) or drifter run, for example an HTTP 503 on the third profile, left the profiles
   already handled marked as seen although their rows were never written, so they were never listed again. The state now changes
   only after every profile of the run was handled, so a failed run changes nothing and the next run lists them all.
+- InfluxDB tagged every `sea_ice` point `dataset=asi-AMSR2-s3125-v5.4`, the Antarctic dataset, including Arctic rows. A row whose
+  `source` ends `(Arctic grid)` is now tagged `asi-AMSR2-n3125-v5.4`.
+- The sea ice cache cleaner deleted every file older than seven days in `cache_dir`, not only its own downloads. It now deletes only
+  files named `asi-AMSR2-*.tif` and `asi-AMSR2-*.tif.part`, so `cache_dir` can be a folder that holds other files.
 
 ### Known limitations
 
