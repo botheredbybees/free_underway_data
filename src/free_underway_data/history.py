@@ -80,6 +80,7 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
         say(f"free-underway-data {voyage}: {e}")
         return 1
     track = reader.track
+    track_span = f"{track[0][0]:%Y-%m-%d} to {track[-1][0]:%Y-%m-%d}"
     first, last = track[0][0], min(track[-1][0], now)
     if date_from:
         first = max(first, date_from)
@@ -93,8 +94,9 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
     cache_dir = os.path.join(out_root, ".history_cache", voyage)
 
     no_history = {n: registry.HISTORY_START[n] for n in names if n in registry.HISTORY_START and not ignore_limits}
-    say(f"free-underway-data {voyage}: track {first:%Y-%m-%d} to {last:%Y-%m-%d} ({len(track)} positions), "
-        f"{len(times)} sample(s) every {every} h, writing under {folder}")
+    say(f"free-underway-data {voyage}: track {track_span} ({len(track)} positions), "
+        + (f"asked for {first:%Y-%m-%d} to {last:%Y-%m-%d}, " if (date_from or date_to) else "")
+        + f"{len(times)} sample(s) every {every} h, writing under {folder}")
     for n, start in sorted(no_history.items()):
         if times and times[-1].strftime("%Y-%m-%d") < start:
             say(f"  {n}: the provider has no data before {start}: skipped for the whole voyage")

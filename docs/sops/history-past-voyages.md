@@ -102,7 +102,7 @@ provider later extends an archive, add `--ignore-history-limits` to try the earl
    ```
 
    ```
-   free-underway-data 202526020: track 2025-11-26 to 2025-11-28 (1674 positions), 3 sample(s) every 24 h, writing under /home/ops/backfill/out/202526020/satellite_and_argo_data
+   free-underway-data 202526020: track 2025-11-25 to 2026-02-03 (1674 positions), asked for 2025-11-26 to 2025-11-28, 3 sample(s) every 24 h, writing under /home/ops/backfill/out/202526020/satellite_and_argo_data
      2025-11-26 12:00Z  sea_ice ok: 1; sst_mur ok: 1; chlorophyll_noaa20 ok: 1; argo ok: 2601; argo_bgc ok: 0; drifters ok: 0
      2025-11-27 12:00Z  sea_ice ok: 1; sst_mur ok: 1; chlorophyll_noaa20 ok: 1; argo ok: 0; argo_bgc ok: 0; drifters ok: 0
      2025-11-28 12:00Z  sea_ice ok: 1; sst_mur ok: 1; chlorophyll_noaa20 ok: 1; argo ok: 2503; argo_bgc ok: 1111; drifters ok: 0
@@ -122,7 +122,9 @@ provider later extends an archive, add `--ignore-history-limits` to try the earl
 
    Check that `ship_latitude` and `ship_longitude` are where the ship was, that `source` ends with `[backfilled]`, and that the
    values are plausible for the place and the season (the sea surface temperature off Tasmania in November is about 13 degrees).
-   Empty values in `chlorophyll_noaa20` are normal (cloud). If you still have the live files for a day the voyage overlaps, compare a
+   Empty values in `chlorophyll_noaa20` are normal (cloud). A `netcdf ... warning: N variable(s) have values outside their valid range` line is
+   information, not a fault: real Argo sensors, for example the light sensor (`downwelling_par`) in the dark, report values outside the range the
+   file declares, and the file keeps them as measured (seen on the 2023 voyage). If you still have the live files for a day the voyage overlaps, compare a
    row of each: the values should agree except the age columns and, for Argo, the quality flags.
 
 6. Run the **whole voyage**. The same command without `--from` and `--to`. Start it where you can leave it (`screen`, or a terminal
