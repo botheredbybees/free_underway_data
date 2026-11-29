@@ -94,6 +94,16 @@ The first release.
 - `products.sea_ice` without a `hemisphere` silently used the Antarctic grid (a ship in the Arctic got an empty concentration).
   The default is unchanged, but `check` now prints `sea_ice: hemisphere not set, using antarctic`, and `docs/products.md` and the
   quickstart say so.
+- The `README.txt` that a run writes in the voyage folder credited every provider whatever was switched on (it always said
+  "Generated using E.U. Copernicus Marine Service Information" and had no line for the OSMC drifters). It now credits only the
+  providers of the enabled products, each once, and says to check the terms of use. The file is still written once: delete it to get a
+  new one after switching on another product.
+- The documents said that the repository holds no data. `tests/golden/responses/` holds a few small recorded answers from public
+  servers (NOAA CoastWatch, Ifremer Argo, NOAA OSMC), used only by the tests and not in the installed package; `README.md`,
+  `docs/terms.md` and `tests/golden/README.txt` now say so with the sources, their terms and their acknowledgements, and a test fails
+  if those files pass 300,000 bytes.
+- The NetCDF documents said that no value is ever dropped, which is true of the file but not of every reader: see "Known
+  limitations" for what `netCDF4`, `xarray`, pandas and `ncdump` do with a value outside `valid_min`/`valid_max`.
 
 ### Known limitations
 
