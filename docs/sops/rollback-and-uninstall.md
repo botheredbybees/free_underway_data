@@ -66,7 +66,7 @@ it: removing the program leaves them where they are.
    ```
 
    (`vPREVIOUS` stands for the tag you wrote down. The numbers above are those of a throwaway test copy, in which
-   `v0.0.1` and `v0.0.2` were made on purpose. The address form was tested against a stand-in git server, not GitHub.)
+   `v0.0.1` and `v0.0.2` were made on purpose. Installing a tag from GitHub was tested on 2026-11-29; going back to an older tag was tested against a stand-in git server.)
 
 3. If the update changed settings, put the old configuration back:
 

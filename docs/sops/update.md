@@ -111,8 +111,8 @@ this SOP, in which two tags were made on purpose. Yours will show the real numbe
    ```
 
    For a minimal install take `[all]` out. For an environment made with `uv`, put `uv pip install --python ~/fud-venv/bin/python`
-   in front instead of `~/fud-venv/bin/pip install`. The address form was tested against a stand-in git server, **not against
-   GitHub** (the repository was private); it works once the repository is public or you have access to it.
+   in front instead of `~/fud-venv/bin/pip install`. The address form was tested against GitHub on 2026-11-29 (install of `v0.1.0`, no
+   login needed) and, for upgrade and downgrade between two tags, against a stand-in git server.
 
    **6b. Pip install from a folder (a git checkout).** Go into the folder, fetch the list of releases, switch to the one you
    want and install it:

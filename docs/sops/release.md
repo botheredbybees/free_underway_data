@@ -286,8 +286,8 @@ A breaking change must be written in `CHANGELOG.md` under **"Changed"** (what ch
     0.1.1
     ```
 
-14. **Not tested here.** Push, and create the release on the web site. These steps were not run when this SOP was written (the repository
-    was private and the test copy has no web address). Run them yourself and check the result as shown.
+14. **Push, and create the release on the web site.** The branch and tag push was run for `v0.1.0` on 2026-11-29 and worked; the
+    release page on the web site was not made then. Run the steps yourself and check the result as shown.
 
     ```bash
     git push origin main

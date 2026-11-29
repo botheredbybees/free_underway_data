@@ -44,7 +44,7 @@ Choose where the tool comes from:
 | Choose | When | Status |
 |---|---|---|
 | A copy of the repository in `~/free_underway_data` | You were given the folder (a download or a copy on a USB stick) | Works. Used in all the steps below. |
-| `git+https://github.com/botheredbybees/free_underway_data@vX.Y.Z` | The repository is public (or you have access to it) and the tag `vX.Y.Z` exists | **Not tested against GitHub here** (the repository was private when this was written). The same command form was tested against a stand-in git server on the same computer: install, upgrade and downgrade all worked. |
+| `git+https://github.com/botheredbybees/free_underway_data@vX.Y.Z` | The repository is public (or you have access to it) and the tag `vX.Y.Z` exists | Tested against GitHub on 2026-11-29 with no GitHub login: `[all]` installed from `main` and from the tag `v0.1.0`. Upgrade and downgrade between tags were tested against a stand-in git server on the same computer. |
 | `pip install free_underway_data[all]` from a package index | Never, until the tool is published on one | Not available yet. |
 
 ## Steps
@@ -105,7 +105,7 @@ Choose where the tool comes from:
    uv pip install --python ~/fud-venv/bin/python "$HOME/free_underway_data[all]"
    ```
 
-   **3c. From GitHub, a named version (not tested against GitHub, see above):**
+   **3c. From GitHub, a named version:**
 
    ```bash
    ~/fud-venv/bin/pip install "free_underway_data[all] @ git+https://github.com/botheredbybees/free_underway_data@vX.Y.Z"
