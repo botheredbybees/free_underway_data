@@ -1,7 +1,7 @@
 import datetime as dt
 
 from ..errors import ProductError
-from ..net import erddap_url, parse_erddap_csv
+from ..net import erddap_url, erddap_value, parse_erddap_csv
 from ..util import fnum, haversine_km, parse_time
 from .argo import search_box
 
@@ -57,7 +57,7 @@ def drifter_fixes_in_range(now, lat, lon, net, radius_km=DRIFTER_RADIUS_KM, hour
 def drifter_track(platform, now, net, hours=DRIFTER_TRACK_HOURS):
     """[(time, lat, lon)] of one drifter's observations in the last `hours`, oldest first."""
     since = (now - dt.timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    rows = osmc_rows(net, f'platform_code,time,latitude,longitude&platform_type="DRIFTING BUOYS"&platform_code="{platform}"'
+    rows = osmc_rows(net, f'platform_code,time,latitude,longitude&platform_type="DRIFTING BUOYS"&platform_code="{erddap_value(platform)}"'
                           f'&time>={since}')
     track = []
     for r in rows:

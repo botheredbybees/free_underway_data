@@ -2,7 +2,7 @@ import datetime as dt
 import math
 
 from ..errors import ProductError
-from ..net import erddap_url, parse_erddap_csv
+from ..net import erddap_url, erddap_value, parse_erddap_csv
 from ..util import EARTH_RADIUS_KM, age_days, fnum, haversine_km, parse_time
 
 
@@ -115,7 +115,7 @@ ARGO_BGC_MAX_NEW_PER_RUN = 15          # BGC profiles have many more levels and 
 def argo_levels(platform, cycle, net, dataset=ARGO_CORE_DATASET, fields=None, max_pres=None):
     """One profile's levels, shallowest first, as ERDDAP rows (all levels unless max_pres is given) and the units."""
     fields = fields or ['pres', 'temp', 'temp_qc', 'psal', 'psal_qc']
-    q = f'{",".join(fields)}&platform_number="{platform}"&cycle_number={cycle}'
+    q = f'{",".join(fields)}&platform_number="{erddap_value(platform)}"&cycle_number={erddap_value(cycle)}'
     if max_pres is not None:
         q += f'&pres<={max_pres}'
     q += '&orderBy("pres")'

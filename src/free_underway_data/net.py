@@ -57,9 +57,16 @@ class Net:
             self.redirects.append((host, final))
 
 
+def erddap_value(value):
+    """A value that came from a remote server, safe to put into a query: & = " and spaces cannot add or change a constraint.
+    erddap_url leaves the %XX of such a value alone."""
+    return urllib.parse.quote(str(value), safe='')
+
+
 def erddap_url(base, dataset, kind, query):
     # Tomcat rejects raw [ ] < > and quotes in the query, so they are percent-encoded; commas and parentheses stay.
-    return f'{base}/{kind}/{dataset}.csv?' + urllib.parse.quote(query, safe='=&,:()-._')
+    # % stays too: a value from remote data is quoted with erddap_value where it is put into the query, and no other part holds a %.
+    return f'{base}/{kind}/{dataset}.csv?' + urllib.parse.quote(query, safe='=&,:()-._%')
 
 
 def parse_erddap_csv(text):

@@ -382,3 +382,19 @@ def test_below_70_degrees_the_box_is_the_old_one(lat):
     dlon = 300.0 / (111.2 * math.cos(math.radians(lat)))
     assert (lat_lo, lat_hi) == (lat - 300.0 / 111.2, lat + 300.0 / 111.2)
     assert ranges == [(10.0 - dlon, 10.0 + dlon)]
+
+
+# --- remote values are quoted where they go into a query (final review M2) ------------------------------------------------------
+
+def test_a_platform_number_with_an_ampersand_and_a_quote_cannot_add_a_constraint():
+    net = FakeNet([('orderBy', ARGO_LEVELS)])
+    argo.argo_levels('59&cycle_number>0"x', '7', net)
+    [url] = net.urls
+    assert url.count('&') == 3                                   # the three separators of the query, none from the value
+    assert 'platform_number=%2259%26cycle_number%3E0%22x%22&cycle_number=7' in url, url
+
+
+def test_a_normal_platform_number_is_asked_for_exactly_as_before():
+    net = FakeNet([('orderBy', ARGO_LEVELS)])
+    argo.argo_levels('5906039', '12', net)
+    assert 'platform_number=%225906039%22&cycle_number=12' in net.urls[0]

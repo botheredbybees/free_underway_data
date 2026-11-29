@@ -254,3 +254,10 @@ def test_a_drifter_at_the_edge_of_a_500_km_circle_at_80_south_is_found():
 
     got = osmc.drifter_fixes_in_range(NOW, -80.0, 0.0, BoxNet(), radius_km=500.0)
     assert [f['platform_code'] for f in got] == ['1234567']
+
+
+def test_a_drifter_code_with_an_ampersand_and_a_quote_cannot_add_a_constraint():
+    net = FakeNet([('platform_code', 'platform_code,time,latitude,longitude\n,UTC,degrees_north,degrees_east\n')])
+    osmc.drifter_track('4&x"y', NOW, net)
+    [url] = net.urls
+    assert url.count('&') == 3 and 'platform_code=%224%26x%22y%22&time' in url, url

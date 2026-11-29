@@ -80,6 +80,9 @@ The first release.
   Below 70 degrees the query is unchanged.
 - A `voyage.source: command` command that ran longer than 30 seconds ended the job with a traceback. It is now reported as
   `nothing written: voyage command timed out after 30 s` (exit 1).
+- A value that comes from a remote server (an Argo platform number, a drifter code) was put into the next query as it was, so a
+  value holding `&` could have added a constraint. These values are now percent-encoded; the queries for ordinary values are
+  unchanged.
 
 ### Known limitations
 

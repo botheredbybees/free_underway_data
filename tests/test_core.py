@@ -108,3 +108,10 @@ def test_net_does_not_record_a_redirect_that_stays_on_the_host(monkeypatch):
     monkeypatch.setattr(requests, 'get', lambda url, timeout: Resp(200, 'plain'))
     net.get('https://old.example/z.csv')
     assert net.redirects == []
+
+
+def test_erddap_url_keeps_a_value_that_was_already_percent_encoded_by_the_caller():
+    from free_underway_data.net import erddap_value
+    assert erddap_value('a&b"c d%') == 'a%26b%22c%20d%25'
+    url = erddap_url('https://x/erddap', 'ds', 'tabledap', f'a&p="{erddap_value("x&y")}"')
+    assert url.endswith('?a&p=%22x%26y%22')
