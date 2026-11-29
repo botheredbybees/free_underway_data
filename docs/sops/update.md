@@ -89,11 +89,12 @@ this SOP, in which two tags were made on purpose. Yours will show the real numbe
    #17 */3 * * * /home/ops/run_free_underway_data.sh >> /home/ops/free_underway_data.log 2>&1
    ```
 
-5. If `CHANGELOG.md` says a setting was renamed or removed, edit your configuration now. The tool lists unknown top-level keys and
-   unknown products, so a mistake there is easy to see. **It does not list a misspelled setting inside a block** (for example
-   `output: {netcdff: true}` or `argo: {raduis_km: 5}`: both were tried, both are accepted without a word and simply do nothing).
-   So compare your file with `examples/ship_with_openvdm.yaml` from the new version, line by line, whenever the changelog mentions
-   a setting.
+5. If `CHANGELOG.md` says a setting was renamed or removed, edit your configuration now. The tool lists unknown top-level keys, unknown
+   products and a misspelled or removed setting inside a block (for example `output: {netcdff: true}` gives
+   `- output.netcdff is not a known setting (known: folder, netcdf, influx, root)` and `argo: {raduis_km: 5}` gives
+   `- products.argo.raduis_km is not a known setting (known: enabled, radius_km, days)`; exit 2, nothing runs). So run `check` with the new
+   version before the next scheduled run and fix every line it lists; compare your file with `examples/ship_with_openvdm.yaml` from
+   the new version whenever the changelog mentions a setting.
 
 6. Install the new version.
 

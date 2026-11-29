@@ -39,8 +39,12 @@ What the tool does with the file, from reading the code and from testing:
 - It does not check the file's permissions. You must.
 - **A file that does not exist, or a path with a typing mistake, is ignored without a message.** The only sign is the Copernicus
   line in `check` (step 6). Tested.
-- **A key such as `password: ...` written in the configuration file is ignored without a message** (tested), so a password put there
-  does not work and is exposed. Never write one there.
+- **A key such as `password: ...` written under `accounts:` in the configuration file is refused** (tested): every command stops with
+  `configuration error:` (exit 2) and
+  `- accounts.password: credentials never go in this file; put them in the file named by accounts.env_file (see docs/sops/credentials.md)`.
+  The same is said for `passwd`, `secret`, `token`, `username`, `user`, `api_key` and `apikey`. The value is not printed. Never write one
+  there: put it in the account file. Any other unknown key under `accounts:` is refused too (`- accounts.env_fil is not a known setting (known: env_file)`),
+  so a mistyped `env_file` **name** is caught; only a mistyped file **path** is still silent.
 
 The Copernicus account is free and **personal**: it is made in one person's name with their own e-mail, under Copernicus Marine's
 own terms. Do not share it between people or ships, and do not put it on a shared drive ([Terms of use](../terms.md)).

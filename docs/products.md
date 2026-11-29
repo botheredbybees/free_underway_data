@@ -69,7 +69,7 @@ Rules that hold for every product:
 | `radius_km` | `argo`, `argo_bgc`, `drifters` | Search radius around the ship, in km. | 300 for Argo, 500 for drifters |
 | `days` | `argo`, `argo_bgc` | How many days back to look for profiles. | 10 |
 
-`radius_km` and `days` must be positive numbers. An option written on a product that does not use it is ignored.
+`radius_km` and `days` must be positive numbers. An option the product does not use (for example `days` on `drifters`) is an error, like any misspelled option: `- products.drifters.days is not a known setting (known: enabled, radius_km)`.
 
 ---
 

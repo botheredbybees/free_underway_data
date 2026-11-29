@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import time
@@ -8,6 +9,16 @@ from .net import Net
 from .sinks import influx as sinflux
 from .sources.bremen import CACHE_DIR
 from .writer import append_rows, day_file, write_readme
+
+
+def unwritable_reason(folder):
+    """Why files cannot be created in `folder` (which may not exist yet), or None. Looks at the nearest folder that exists."""
+    probe = folder
+    while not os.path.exists(probe) and os.path.dirname(probe) != probe:
+        probe = os.path.dirname(probe)
+    if os.path.isdir(probe) and not os.access(probe, os.W_OK | os.X_OK):
+        return os.strerror(errno.EACCES)
+    return None
 
 
 def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_DIR, net=None, position=None, influx=None, options=None,
@@ -23,6 +34,11 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
             state[key] = []
         state['voyage'] = voyage
     folder = os.path.join(voyage_dir, folder_name)
+    problem = unwritable_reason(folder)
+    if problem and not dry_run:             # stop before fetching anything: nothing could be kept
+        raise RuntimeError(f'cannot write to {folder}: {problem}')
+    if problem:
+        print(f'warning: cannot write to {folder}: {problem} (a real run would stop here)')
     net = net or Net()
     status = state.setdefault('status', {})
     results = {}
@@ -48,10 +64,13 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
             batches = {}
             for sub, columns, row in rows:
                 batches.setdefault((day_file(folder, sub, now), tuple(columns)), []).append(row)
-            for (path, columns), batch in batches.items():
-                append_rows(path, list(columns), batch)
-            if rows:
-                write_readme(folder, products, influx_enabled)
+            try:
+                for (path, columns), batch in batches.items():
+                    append_rows(path, list(columns), batch)
+                if rows:
+                    write_readme(folder, products, influx_enabled)
+            except OSError as e:
+                raise RuntimeError(f'cannot write to {e.filename or folder}: {e.strerror or e}') from None
         note = state.get('notes', {}).pop(name, None)
         results[name] = f'ok: {len(rows)} row(s)' + (f' [{note}]' if note else '')
         status[name] = {'last_run': stamp, 'last_success': stamp, 'error': None,

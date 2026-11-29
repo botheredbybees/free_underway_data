@@ -165,9 +165,9 @@ What a switched-off computer can leave: a day file whose last line stops half wa
 
 | State of the file | What happens |
 |---|---|
-| The last line stops half way, inside a number | `netcdf` builds the file and **uses the cut-off number as a value** (tested: a value of `0.266` came out as `0.2`): wrong data, no message |
-| The last line stops half way, then the next scheduled run | The new row is **glued onto the end of the half line** and the line is wrong. `netcdf error: ValueError: could not convert string to float: '0.22026-11-29T07:04:37Z'` (the run itself said `ok`, exit 0) |
-| A word where a number goes | `netcdf error: ValueError: could not convert string to float: 'abc'`, exit 0 for a run, Python error text for the `netcdf` command |
+| The last line stops half way, inside a number | The line has fewer fields than the header, so `netcdf` and the InfluxDB `backfill` **leave it out and say so**: `warning: sst_mur: 1 malformed CSV row(s) skipped` from the `netcdf` command, `; warning: 1 malformed CSV row(s) skipped` at the end of a run's `netcdf ok: ...` result and of a `backfill` line, and the NetCDF file's global attribute `comment` reads `1 malformed CSV row(s) were left out` (tested). A cut that happens to leave the right number of fields (inside the last text field, for example `source`) cannot be seen this way: see step 11 |
+| The last line stops half way, then the next scheduled run | The run first ends the half line with a line break, then writes its row on a new line, so the two never glue together. The half line stays in the file, broken, on its own line, and is skipped with the warning above until you remove it (steps 11 to 13) |
+| A word where a number goes | `netcdf error: ValueError: could not convert string to float: 'abc'`, exit 0 for a run, Python error text for the `netcdf` command (the right number of fields, so it is not skipped) |
 | The header line is missing | A `Traceback` ending `KeyError: 'ship_time_utc'` |
 | The file is empty | `no data yet, no NetCDF files written`: no harm |
 
@@ -198,9 +198,9 @@ What a switched-off computer can leave: a day file whose last line stops half wa
     sed -i '6d' /data/voyages/MYVOYAGE01/satellite_and_argo_data/noaa_coastwatch/sst_mur/sst_mur_2026-11-29.csv
     ```
 
-    A glued line holds two rows, of which only the first was cut off. The second row (the later run's) is lost with it; a run's rows are
+    A half line is one row that was never complete, and the later runs' rows are on lines of their own, so removing it loses only that row; a run's rows are
     for one moment and the next scheduled run writes a new one, so one lost row is a gap of three hours, not more. Say so in the
-    voyage report. Missing header: copy the first line from another day's file of the same product. A file that is empty: leave it, or delete it.
+    voyage report. (A file damaged by an older version may still hold a glued line, two rows on one line: remove it the same way.) Missing header: copy the first line from another day's file of the same product. A file that is empty: leave it, or delete it.
 
 13. Check again with the `awk` command of step 11: it must print nothing.
 

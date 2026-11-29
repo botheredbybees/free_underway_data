@@ -330,5 +330,8 @@ check the voyage name and the `path` of the position file with `check`.
   observation.
 - InfluxDB output (optional): `output.influx` in the configuration, with the token in `INFLUX_TOKEN`. `free-underway-data backfill
   --config <file>` sends the CSV files already written. Try `backfill --dry-run` first. It prints how many points would be written.
-  This part is tested against a stand-in server only.
+  This part is tested against a stand-in server only. If the token variable is empty or not set, `run` says `influx skipped: the token variable INFLUX_TOKEN is not set` in its summary line and `check` says `influx: the token variable INFLUX_TOKEN is not set (output.influx.token_env)`.
+- A misspelled or unknown setting anywhere in the configuration file is an error, not something ignored: for example `- output.netcdff is not a known setting (known: folder, netcdf, influx, root)` (exit 2, nothing runs). Fix every line the message lists.
+- If the voyage folder cannot be written by the user the job runs as, a run says `nothing written: cannot write to <folder>: Permission denied` (exit 1), `--dry-run` prints `warning: cannot write to ...`, and `check` says `voyage folder <path>: exists but is NOT writable`.
+- A CSV line cut off by a power cut is left out of the NetCDF and InfluxDB output, with `warning: N malformed CSV row(s) skipped`; the next run starts its row on a new line.
 - Ask. A question about a column, a flag or a message is a good question.

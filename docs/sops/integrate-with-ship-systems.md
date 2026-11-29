@@ -53,8 +53,9 @@ All the keys, with a full configuration for four kinds of ship, are in [the adap
    - **write inside the voyage folder** (the tool makes `satellite_and_argo_data/` in it),
    - read and write the state file and the cache folder (by default in that user's home folder).
 
-   Test the write permission with a real file, because `--dry-run` does not write anything and does not catch this (tested: with a
-   voyage folder that could not be written, `--dry-run` was fine and the real run stopped with a Python error):
+   Test the write permission with a real file. `check` and `--dry-run` now say so too (tested: with a voyage folder that could not be
+   written, `check` printed `voyage folder ...: exists but is NOT writable`, `--dry-run` printed `warning: cannot write to ...` and
+   still exited 0, and a real run printed `nothing written: cannot write to ...: Permission denied` and exited 1, with no Python error):
 
    ```bash
    touch /data/voyages/MYVOYAGE01/.write_test && rm /data/voyages/MYVOYAGE01/.write_test && echo "writable"
@@ -343,5 +344,5 @@ yourself. The recipe (pandas and xarray, with the tolerance and the rules for Ar
 | `... is not a voyage ID (letters, digits and underscore only)` | The name has a dash, a space or a dot. Voyage IDs may contain only letters, digits and underscore. | the name |
 | `position: PROBLEM: ... columns (...) not all in the header` | A column name in `position.columns` is not in the file's first line. Compare letter by letter. | `head -n 1 <the position file>` |
 | `position: PROBLEM: ... is N h old (limit 3 h)` | The file is not being updated, the clock is wrong, or `max_age_hours` is too small for how often it is written. | `date -u`, the file's last line |
-| `PermissionError: [Errno 13] Permission denied` and a long Python message | The user running the job cannot write in the voyage folder (step 1). | `ls -ld /data/voyages/MYVOYAGE01` |
+| `nothing written: cannot write to /data/voyages/MYVOYAGE01/satellite_and_argo_data: Permission denied` (exit 1) | The user running the job cannot write in the voyage folder (step 1). `check` says `voyage folder ...: exists but is NOT writable`. | `ls -ld /data/voyages/MYVOYAGE01` |
 | `ProxyError` for every product | The proxy is wrong or down (step 3). | the proxy setting |

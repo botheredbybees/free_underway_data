@@ -62,12 +62,12 @@ Read it from left to right:
 | `sea_ice ok: 1 row(s)` | The product worked and wrote 1 row |
 | `waves error: <why>` | The product failed; the reason follows. The other products still ran |
 | `[ ... ]` after `ok: N row(s)` | A note, for example a new Argo float type, or `3 observation(s) dropped: position jumps away from the drifter's own track` |
-| `influx ok: 2013 point(s)` / `influx error: ...` | The InfluxDB write, only if InfluxDB output is on |
-| `netcdf ok: 4 file(s)` / `netcdf error: ...` / `warning: N variable(s) have values outside their valid range` | The NetCDF build, only if `output.netcdf: true`. The warning is information: see [Troubleshoot](troubleshoot.md) |
+| `influx ok: 2013 point(s)` / `influx error: ...` / `influx skipped: the token variable INFLUX_TOKEN is not set` | The InfluxDB write, only if InfluxDB output is on. `skipped` means the token variable is empty or not set, so nothing was sent (the CSV files are written); `check` says the same |
+| `netcdf ok: 4 file(s)` / `netcdf error: ...` / `warning: N variable(s) have values outside their valid range` / `warning: N malformed CSV row(s) skipped` | The NetCDF build, only if `output.netcdf: true`. The warnings are information: see [Troubleshoot](troubleshoot.md). The second one means a CSV line with the wrong number of fields (usually cut off by a power cut) was left out: [Recover and rebuild](recover-and-rebuild.md), Case 4 |
 | `downloaded 10 KB` | What this run downloaded (not counting the Copernicus tool) |
 
 The tool's other messages start with `free-underway-data:` and have no product list: `nothing to do yet: ...` (exit 0),
-`nothing written: ...` (exit 1), `configuration error:` and a list (exit 2), `this voyage is skipped (skip_voyages), nothing written` (exit 0).
+`nothing written: ...` (exit 1; this includes `nothing written: cannot write to <folder>: Permission denied` when the output folder cannot be written), `configuration error:` and a list (exit 2; this includes a misspelled setting such as `- output.netcdff is not a known setting (known: ...)`), `this voyage is skipped (skip_voyages), nothing written` (exit 0).
 
 ### The exit codes
 
@@ -78,7 +78,7 @@ The tool's other messages start with `free-underway-data:` and have no product l
 | 2 | The configuration or the command line is wrong |
 
 **Exit 0 does not mean every product worked.** With five of six products failing and one fine, the exit code is still 0. A failed
-InfluxDB write or a failed NetCDF build also leaves it at 0. That is why the daily look reads the line and not just the code.
+or skipped InfluxDB write or a failed NetCDF build also leaves it at 0. That is why the daily look reads the line and not just the code.
 
 ### The state file's `status` block
 

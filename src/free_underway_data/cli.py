@@ -147,8 +147,14 @@ def main(argv=None):
 def _check(cfg, names, voyage, now):
     print(f"free-underway-data check: voyage {voyage}, products {', '.join(names)}")
     voyage_dir = os.path.join(cfg.output["root"], voyage)
-    print(f"  voyage folder {voyage_dir}: {'exists' if os.path.isdir(voyage_dir) else 'MISSING (the job never creates it)'}")
     status = 0
+    if not os.path.isdir(voyage_dir):
+        print(f"  voyage folder {voyage_dir}: MISSING (the job never creates it)")
+    elif runner.unwritable_reason(os.path.join(voyage_dir, cfg.output["folder"])):
+        print(f"  voyage folder {voyage_dir}: exists but is NOT writable")
+        status = 1
+    else:
+        print(f"  voyage folder {voyage_dir}: exists")
     try:
         t, lat, lon = make_position_reader(cfg.position)(voyage_dir, now)
         print(f"  position: {lat:.4f}, {lon:.4f} at {t:%Y-%m-%d %H:%M}Z")
