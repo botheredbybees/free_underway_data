@@ -121,6 +121,8 @@ The first release.
 - A `fixed` position written as a quoted number (`latitude: "-60"`) was refused after the range check was added, though `float()`
   reads it. Any text that reads as a finite number is accepted again for `position.latitude` and `position.longitude`, still
   range-checked.
+- The Bremen map check refused BigTIFF files (`II+\x00`, `MM\x00+`) as "not a TIFF map"; the classic and the BigTIFF signatures,
+  in both byte orders, are now accepted (a web page still is not).
 
 ### Known limitations
 

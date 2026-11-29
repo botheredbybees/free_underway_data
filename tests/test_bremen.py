@@ -279,7 +279,7 @@ def test_with_both_the_equator_itself_selects_the_arctic_grid(tmp_path, monkeypa
 HTML = b"<!doctype html><html><body>Please log in to the ship's network</body></html>"
 
 
-@pytest.mark.parametrize("signature", [b"II*\x00", b"MM\x00*"])
+@pytest.mark.parametrize("signature", [b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"])      # classic and BigTIFF, both byte orders
 def test_both_tiff_byte_orders_are_cached(tmp_path, signature):
     path, _ = bremen.find_bremen_file(NOW, TifNet(signature + b"rest"), str(tmp_path))
     assert open(path, "rb").read(4) == signature

@@ -63,7 +63,8 @@ SEA_ICE_COLUMNS = COMMON + ['product_valid_date', 'product_age_days', 'sea_ice_c
                             'sea_ice_concentration_3x3_mean_pct', 'ice_edge_distance_km', 'source']
 
 
-TIFF_SIGNATURES = (b'II*\x00', b'MM\x00*')      # little and big endian TIFF: what a real map starts with, and a web page does not
+# classic TIFF and BigTIFF, little and big endian: what a real map starts with, and a web page does not
+TIFF_SIGNATURES = (b'II*\x00', b'MM\x00*', b'II+\x00', b'MM\x00+')
 
 
 def _is_tiff(head):
