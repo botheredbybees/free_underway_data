@@ -121,5 +121,8 @@ The first release.
   observations already seen, so the next normal run lists them again as new rows. Use a separate state file for such a run.
 - A state file that cannot be read is treated as lost without a message, and `check` ends with exit code 0 even when a data
   server did not answer (it prints `unreachable` for it).
-- A package built from the source holds the program (the wheel) or the program and its tests (the source archive), and neither holds
-  the documents or the `examples/` folder (the fake ship, the example configurations). Those are in the repository.
+- The wheel holds the program only. The source archive (`.tar.gz`) holds the program, `README.md`, `LICENSE`, `pyproject.toml` and the
+  `tests/test_*.py` files, but **not** the rest of `tests/` (`conftest.py`, `fixtures/`, `golden/`), nor `docs/`, `examples/`, `scripts/`,
+  `CHANGELOG.md` or `CONTRIBUTING.md`. So `pytest tests` in an unpacked source archive does not run: it stops at collection
+  with 4 errors (tested: `test_bremen`, `test_fake_ship`, `test_netcdf_real_data` and `test_sops` cannot import their helpers or find
+  the documents). Run the tests from a clone of the repository, which holds everything.

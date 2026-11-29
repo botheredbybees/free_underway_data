@@ -220,8 +220,9 @@ A breaking change must be written in `CHANGELOG.md` under **"Changed"** (what ch
    ```
 
    Any name that starts with `tests`, `examples` or `docs` in the list is a mistake: stop and find out why. (The source archive
-   `.tar.gz` holds `src/`, `tests/`, `README.md`, `LICENSE` and `pyproject.toml`, and **not** `docs/`, `examples/`, `CHANGELOG.md` or
-   `CONTRIBUTING.md`: someone who installs a built package gets the program, and the documents and the fake-ship example are in the repository.)
+   `.tar.gz` holds `src/`, `tests/test_*.py`, `README.md`, `LICENSE` and `pyproject.toml`, and **not** the rest of `tests/` (`conftest.py`, `fixtures/`,
+   `golden/`), `docs/`, `examples/`, `scripts/`, `CHANGELOG.md` or `CONTRIBUTING.md`, so its tests cannot run: someone who installs a built package gets the program, and the documents,
+   the fake-ship example and the runnable tests are in the repository.)
 
 10. Install the wheel in a fresh environment, the way a user does, and check the number it reports. This is the check that the version
     in `pyproject.toml` and the version in `__init__.py` agree:
