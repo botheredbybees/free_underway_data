@@ -30,7 +30,7 @@ def state_lock(path):
     """Hold an exclusive lock on <path>.lock for the block. Yields False, without waiting, if another run holds it.
 
     Two runs sharing a state file would each save their own view of it and lose the other's update. If the lock file cannot be
-    made (a read-only folder) the run goes ahead without a lock: saving the state will then report the problem."""
+    made (a read-only folder), or the filesystem cannot lock, the run goes ahead without a lock (the second case with a warning)."""
     lock_path = path + '.lock'
     try:
         os.makedirs(os.path.dirname(os.path.abspath(lock_path)), exist_ok=True)
@@ -41,9 +41,11 @@ def state_lock(path):
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        except BlockingIOError:           # another run holds the lock
             yield False
             return
+        except OSError as e:              # this filesystem cannot lock (a network mount without a lock daemon): go ahead without
+            print(f"warning: could not lock {lock_path} ({e.strerror or e}); runs that overlap could repeat Argo rows")
         yield True
     finally:
         os.close(fd)                      # closing the file releases the lock

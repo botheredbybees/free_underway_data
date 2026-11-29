@@ -339,6 +339,8 @@ check the voyage name and the `path` of the position file with `check`.
 - A real run takes a lock on `<state_file>.lock` for its whole length, so two runs that share a state file cannot overlap. If a
   run starts while another one is using the same state file it prints `free-underway-data: another run is already using <path>;
   nothing done` and exits 0 (cron may overlap). Two configurations need two `state_file` settings, or they will share one list.
+  If the filesystem cannot lock at all (some network mounts) the run prints `warning: could not lock <path>.lock (<reason>); runs
+  that overlap could repeat Argo rows` once and goes ahead without a lock; keep the state file on a local disk to get the lock.
 - To start a voyage's lists again (Argo and drifters seen), delete the state file named by `state_file` in your configuration (the default is `~/.local/state/free_underway_data/state.json`). The next run lists the
   profiles in range again, which adds repeated rows to the CSV files. The NetCDF builder keeps one copy of a repeated profile or
   observation.

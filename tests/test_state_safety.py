@@ -1,4 +1,5 @@
 """The state file: a save that fails is a warning, two runs cannot use one state file at once, and check tests the folder."""
+import errno
 import fcntl
 import os
 
@@ -114,6 +115,22 @@ def test_the_lock_is_released_when_a_run_ends_in_an_error(tmp_path, monkeypatch,
     late = ['run', '--voyage', 'VOYAGE01', '--now', '2026-11-28T09:00:00Z', '--config', cfg]   # stale position: exit 1
     assert cli.main(late) == 1
     os.close(hold(str(state_file) + '.lock'))
+
+
+@pytest.mark.parametrize('code', [errno.ENOLCK, errno.EOPNOTSUPP])
+def test_a_filesystem_that_cannot_lock_runs_without_a_lock_and_says_so(tmp_path, monkeypatch, capsys, code):
+    state_file = tmp_path / 'state.json'
+    cfg, calls = setup_run(tmp_path, monkeypatch, state_file)
+
+    def no_locks(fd, how):
+        raise OSError(code, os.strerror(code))
+    monkeypatch.setattr(fcntl, 'flock', no_locks)
+    assert cli.main(RUN + ['--config', cfg]) == 0
+    out = capsys.readouterr().out
+    assert "Traceback" not in out and "another run is already using" not in out
+    assert out.count("warning: could not lock ") == 1
+    assert (f"warning: could not lock {state_file}.lock ({os.strerror(code)}); runs that overlap could repeat Argo rows") in out
+    assert len(calls) == 1 and len(csv_files(tmp_path)) == 1 and state_file.exists()      # the run went ahead and saved
 
 
 def test_a_dry_run_does_not_take_the_lock(tmp_path, monkeypatch, capsys):

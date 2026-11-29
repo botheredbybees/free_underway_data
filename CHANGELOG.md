@@ -105,6 +105,12 @@ The first release.
 - The NetCDF documents said that no value is ever dropped, which is true of the file but not of every reader: see "Known
   limitations" for what `netCDF4`, `xarray`, pandas and `ncdump` do with a value outside `valid_min`/`valid_max`.
 
+### Fixed (found by the second review)
+
+- A filesystem that cannot lock files (a network mount without a lock daemon: `ENOLCK`, `EOPNOTSUPP`) made every run end with a
+  traceback before anything was fetched. Only a busy lock now stops a run; any other lock error prints `warning: could not lock
+  <path>.lock (<reason>); runs that overlap could repeat Argo rows` once and the run goes ahead without a lock.
+
 ### Known limitations
 
 - The NetCDF files carry `valid_min` and `valid_max` on most variables. The values themselves are stored exactly as in the CSV files
