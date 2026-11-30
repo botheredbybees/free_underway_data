@@ -6,6 +6,16 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
+## Unreleased
+
+### Added
+
+- **`check` tries the Copernicus Marine account.** When a product that needs the account is enabled, `check` now ends with
+  `copernicus: account accepted`, or `copernicus: the account was REFUSED ...` when the username or password is wrong, or
+  `copernicus: could not check the account ...` when the server did not answer (the exit code is not changed by any of the three).
+  Before, `check` printed nothing for the four Copernicus products unless the account variables were missing. It uses the toolbox's own
+  credential check and stores no login file. A setting needs no change.
+
 ## 0.3.0 - 2026-11-30
 
 ### Added

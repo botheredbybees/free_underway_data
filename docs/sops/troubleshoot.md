@@ -73,6 +73,7 @@ Both are normal: the second only says the newest day asked for is not published 
 
 | What you see | Meaning | Fix |
 |---|---|---|
+| `check` ends `copernicus: the account was REFUSED ...` | Copernicus Marine does not accept the username and password in `accounts.env_file`. | [Credentials](credentials.md): fix the pair. |
 | `check` ends `copernicus: COPERNICUSMARINE_SERVICE_USERNAME / _PASSWORD are not set (see accounts.env_file)`; a run says `waves error: COPERNICUSMARINE_SERVICE_USERNAME/PASSWORD are not set` | The account variables were not found. A typing mistake in `accounts.env_file` gives the same message and no other (a file that does not exist is silently ignored). | [Credentials](credentials.md): check the path and the file. |
 | `waves error: copernicusmarine is not installed in this Python (3.12.3): No module named 'copernicusmarine'` | You made a minimal install. | `~/fud-venv/bin/pip install "$HOME/free_underway_data[all]"` (or `[copernicus]`), as in [Install](install.md), step 3. |
 | `waves error: cmems_mod_glo_wav_anfc_0.083deg_PT3H-i: InvalidUsernameOrPassword: Learn how to recover your credentials at: https://help.marine.copernicus.eu/...` | The user name or password is wrong, or the account is not active. | Log in to the Copernicus site in a browser with the same details. Then [Credentials](credentials.md), "Change the password". |

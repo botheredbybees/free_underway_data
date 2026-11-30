@@ -201,6 +201,8 @@ What the lines mean:
 - `position: PROBLEM: newest position in ... is 5.0 h old (limit 3 h)` means the position file is stale. The exit code is 1.
   Fix the source of the position, or raise `max_age_hours` if the ship really logs rarely.
 - `sst_mur: unreachable: ConnectionError` means that server cannot be reached from this computer now.
+- `copernicus: account accepted` means Copernicus Marine took the username and password. `copernicus: the account was REFUSED ...` means
+  it did not: fix the pair in the account file. `copernicus: could not check the account ...` means no answer: run `check` again.
 - `copernicus: COPERNICUSMARINE_SERVICE_USERNAME / _PASSWORD are not set (see accounts.env_file)` means you named a Copernicus
   product but the account file was not read. Go back to step 5.
 

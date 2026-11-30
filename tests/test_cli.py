@@ -243,6 +243,59 @@ def test_check_reports_a_missing_copernicus_account(tmp_path, monkeypatch, capsy
     assert "COPERNICUSMARINE_SERVICE_USERNAME" in capsys.readouterr().out
 
 
+def _fake_toolbox(monkeypatch, login):
+    import sys
+    import types
+    fake = types.ModuleType("copernicusmarine")
+    fake.login = login
+    monkeypatch.setitem(sys.modules, "copernicusmarine", fake)
+
+
+def _check_with_account(tmp_path, monkeypatch, capsys, login):
+    cfg = write_config(tmp_path, products={"waves": {}})
+    monkeypatch.setenv("COPERNICUSMARINE_SERVICE_USERNAME", "someone")
+    monkeypatch.setenv("COPERNICUSMARINE_SERVICE_PASSWORD", "secret-word")
+    monkeypatch.setattr(cli, "probe_sources", lambda names: {n: "ok" for n in names})
+    _fake_toolbox(monkeypatch, login)
+    status = cli.main(["check", "--config", cfg])
+    return status, capsys.readouterr().out
+
+
+def test_check_says_when_copernicus_accepts_the_account(tmp_path, monkeypatch, capsys):
+    seen = {}
+
+    def login(**kw):
+        seen.update(kw)
+        return True
+    status, out = _check_with_account(tmp_path, monkeypatch, capsys, login)
+    assert status == 0 and "copernicus: account accepted" in out
+    assert seen["check_credentials_valid"] is True       # the toolbox only checks: it stores no login file
+    assert "secret-word" not in out
+
+
+def test_check_says_when_copernicus_refuses_the_account(tmp_path, monkeypatch, capsys):
+    status, out = _check_with_account(tmp_path, monkeypatch, capsys, lambda **kw: False)
+    assert "copernicus: the account was REFUSED" in out and "secret-word" not in out
+
+
+def test_check_does_not_call_a_network_failure_a_refused_account(tmp_path, monkeypatch, capsys):
+    def login(**kw):
+        raise OSError("network is unreachable")
+    status, out = _check_with_account(tmp_path, monkeypatch, capsys, login)
+    assert status == 0 and "could not check the account (OSError" in out and "REFUSED" not in out
+
+
+def test_check_asks_nothing_of_copernicus_when_no_product_needs_the_account(tmp_path, monkeypatch, capsys):
+    cfg = write_config(tmp_path)                          # one product that needs no account
+    monkeypatch.setattr(cli, "probe_sources", lambda names: {n: "ok" for n in names})
+
+    def login(**kw):
+        raise AssertionError("must not be called")
+    _fake_toolbox(monkeypatch, login)
+    assert cli.main(["check", "--config", cfg]) == 0
+    assert "copernicus" not in capsys.readouterr().out
+
+
 def test_a_bad_voyage_or_time_argument_is_exit_2_and_never_touches_the_disk(tmp_path, capsys):
     cfg = write_config(tmp_path)
     assert cli.main(["run", "--config", cfg, "--voyage", "../escape"]) == 2

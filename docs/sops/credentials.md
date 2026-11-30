@@ -105,8 +105,15 @@ own terms. Do not share it between people or ships, and do not put it on a share
    ~/fud-venv/bin/free-underway-data check --config ~/free_underway_data.yaml
    ```
 
-   With a Copernicus product in `products:` and the file found, there is **no** `copernicus:` line at the end. If the line is there, the file
-   was not found or does not have the names:
+   With a Copernicus product in `products:` and the file found, the last line says the account was tried:
+
+   ```
+     copernicus: account accepted
+   ```
+
+   `check` asks Copernicus Marine whether it accepts the username and password (it stores nothing). A line that says the account was
+   `REFUSED` means the username or password in the file is wrong. A line that says `could not check the account` means the server
+   did not answer (a slow ship link, a busy server): run `check` again before worrying. If the file was not found or does not have the names:
 
    ```
      copernicus: COPERNICUSMARINE_SERVICE_USERNAME / _PASSWORD are not set (see accounts.env_file)
@@ -192,7 +199,7 @@ own terms. Do not share it between people or ships, and do not put it on a share
 ## How to check it worked
 
 - [ ] `ls -l` of the account file starts with `-rw-------`.
-- [ ] `check` prints no `copernicus:` line when a Copernicus product is enabled.
+- [ ] `check` ends `copernicus: account accepted` when a Copernicus product is enabled.
 - [ ] `run --dry-run --products waves` ends `waves ok: ...` (or the product you use).
 - [ ] If InfluxDB is used: the summary line has `influx ok:`.
 - [ ] `grep -n -i -E "password|token|secret" ~/free_underway_data.yaml` shows only `token_env` lines.
@@ -201,6 +208,7 @@ own terms. Do not share it between people or ships, and do not put it on a share
 
 | What you see | What to do | Where to look |
 |---|---|---|
+| `copernicus: the account was REFUSED ...` | Copernicus Marine does not accept the username and password in the file. | Log in at the Copernicus Marine website with the same pair; reset the password there if needed, then fix the file. |
 | `copernicus: ... are not set (see accounts.env_file)` | The file was not found (path), or the names are wrong (`COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`, exactly). | `ls -l`, `grep -c COPERNICUSMARINE` |
 | `InvalidUsernameOrPassword` | Wrong details, or the account is not active. Log in to the site in a browser. | the account page |
 | Works when you run it by hand, fails from cron | The job runs as another user, or the file's owner is another user, or `~` in a path (use a full path). | `ls -l`, `crontab -l` |

@@ -1,6 +1,7 @@
 """free-underway-data: run, check, backfill, netcdf."""
 import argparse
 import datetime as dt
+import logging
 import os
 import sys
 
@@ -42,6 +43,25 @@ def probe_sources(names):
             except requests.RequestException as e:
                 out[n] = f"unreachable: {type(e).__name__}"
     return out
+
+
+def probe_copernicus_account():
+    """One line for `check`: does Copernicus Marine accept the account? The toolbox's own check; it stores no login file."""
+    try:
+        import copernicusmarine as cm
+    except ImportError as e:
+        return f"copernicusmarine is not installed in this Python: {e}"
+    log = logging.getLogger("copernicusmarine")
+    level = log.level
+    log.setLevel(logging.CRITICAL)         # the toolbox logs its own verdict; check prints one line instead
+    try:
+        ok = cm.login(username=os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME"),
+                      password=os.environ.get("COPERNICUSMARINE_SERVICE_PASSWORD"), check_credentials_valid=True)
+    except Exception as e:                 # no network, or the server is busy: not a verdict on the account
+        return f"could not check the account ({type(e).__name__}: try again before worrying)"
+    finally:
+        log.setLevel(level)
+    return "account accepted" if ok else "the account was REFUSED: the username or password in accounts.env_file is wrong (see the SOP: Credentials)"
 
 
 def build_parser():
@@ -270,6 +290,9 @@ def _check(cfg, names, voyage, now):
         print(f"  {n}: {s}")
     if cfg.output["influx"].get("enabled") and sinflux.from_config(cfg.output["influx"]) is None:
         print(f"  influx: the token variable {_token_name(cfg)} is not set (output.influx.token_env)")
-    if any(n in registry.NEEDS_ACCOUNT for n in names) and not os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME"):
-        print("  copernicus: COPERNICUSMARINE_SERVICE_USERNAME / _PASSWORD are not set (see accounts.env_file)")
+    if any(n in registry.NEEDS_ACCOUNT for n in names):
+        if not (os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME") and os.environ.get("COPERNICUSMARINE_SERVICE_PASSWORD")):
+            print("  copernicus: COPERNICUSMARINE_SERVICE_USERNAME / _PASSWORD are not set (see accounts.env_file)")
+        else:
+            print(f"  copernicus: {probe_copernicus_account()}")
     return status
