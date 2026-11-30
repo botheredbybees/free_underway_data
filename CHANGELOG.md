@@ -6,7 +6,7 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
-## Unreleased
+## 0.3.1 - 2026-11-30
 
 ### Added
 
