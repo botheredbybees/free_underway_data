@@ -12,7 +12,9 @@ Layout (the bucket and org come from the configuration; the bucket defaults to s
   * Argo is stamped with the time of the profile: argo_profiles and argo_bgc_profiles hold one point per profile (summary), argo_levels
     and argo_bgc_levels one point per level (the time is the profile time plus the pressure in microseconds-of-a-dbar, 1 dbar = 1 us,
     so levels of a profile do not overwrite each other); tags voyage, platform_number, data_mode (and platform_type, wmo_inst_type on
-    the profile points); cycle_number is a field, not a tag, to keep the number of series down;
+    the profile points); cycle_number is a field, not a tag, to keep the number of series down. An argo_profiles point also has
+    temp_adjusted_degC, psal_adjusted_psu, temp_adjusted_qc and psal_adjusted_qc, from the same level as its raw temp_degC and
+    psal_psu; they are left out for a real-time-mode float (the profile CSV does not hold them, the levels CSV does);
   * drifters (NOAA OSMC surface drifting buoys) are one point per observation, stamped with the observation time, tag platform_code.
 An empty CSV field is left out of the point (no value is not a zero). Field types are fixed per column so a re-run cannot clash.
 """
@@ -63,8 +65,9 @@ PROFILE_GEOMETRY = ['profile_latitude', 'profile_longitude', 'distance_km']
 SPEC.update({
     'argo': dict(measurement='argo_profiles', time='profile_time_utc',
                  tags=['platform_number', 'platform_type', 'wmo_inst_type', 'data_mode'], const={'dataset': argo.ARGO_CORE_DATASET},
-                 floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'], ints=['cycle_number'],
-                 strings=['temp_qc', 'psal_qc', 'first_seen_utc']),
+                 floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu', 'temp_adjusted_degC', 'psal_adjusted_psu'],
+                 ints=['cycle_number'],
+                 strings=['temp_qc', 'psal_qc', 'first_seen_utc', 'temp_adjusted_qc', 'psal_adjusted_qc']),
     'argo_levels': dict(measurement='argo_levels', time='profile_time_utc', level_pressure='pres_dbar',
                         tags=['platform_number', 'data_mode'], const={'dataset': argo.ARGO_CORE_DATASET},
                         floats=['pres_dbar', 'temp_degC', 'psal_psu', 'pres_adjusted_dbar', 'temp_adjusted_degC',
@@ -189,17 +192,59 @@ class Lines(list):
     malformed = 0
 
 
+# levels-file column -> decimals of the profile row (None for text); the profile row has 3 decimals, the levels file 4
+ADJUSTED_FROM_LEVEL = {'temp_adjusted_degC': 3, 'temp_adjusted_qc': None, 'psal_adjusted_psu': 3, 'psal_adjusted_qc': None}
+
+
+def _csv_files(folder, subdir, prefix):
+    d = os.path.join(folder, subdir)
+    if not os.path.isdir(d):
+        return []
+    return [os.path.join(d, n) for n in sorted(os.listdir(d))
+            if n.startswith(prefix + '_') and n.endswith('.csv') and n[len(prefix) + 1:-4].count('-') == 2]
+
+
+def _rounded(text, digits):
+    """The text the live profile row has: the levels file holds 4 decimals, the profile row 3 (as `fnum` writes them)."""
+    v = _float(text)
+    if v is None:
+        return ''
+    s = f'{v:.{digits}f}'
+    return s.rstrip('0').rstrip('.') if '.' in s else s
+
+
+def argo_adjusted_by_profile(folder, subdir, prefix):
+    """{(platform_number, cycle_number, profile_time_utc): the four adjusted fields} from the argo_levels CSV files: the values at the
+    shallowest level that has a temperature, only when that level is within 15 dbar (the level the profile row's raw values are from)."""
+    out, done = {}, set()
+    for path in _csv_files(folder, subdir, prefix):
+        with open(path, newline='') as f:
+            for r in read_csv_rows(f):
+                key = (r.get('platform_number'), r.get('cycle_number'), r.get('profile_time_utc'))
+                if key in done or _float(r.get('temp_degC')) is None:
+                    continue                    # levels are written shallowest first: the first one with a temperature is the level
+                done.add(key)
+                pres = _float(r.get('pres_dbar'))
+                if pres is not None and pres > argo.NEAR_SURFACE_DBAR:
+                    continue
+                out[key] = {col: (r.get(col) or '').strip() if digits is None else _rounded(r.get(col), digits)
+                            for col, digits in ADJUSTED_FROM_LEVEL.items()}
+    return out
+
+
 def backfill_lines(folder, voyage, files):
-    """Lines for every sidecar CSV already in the voyage's satellite_and_argo_data folder. files: {product: (subdir, prefix)}."""
+    """Lines for every sidecar CSV already in the voyage's satellite_and_argo_data folder. files: {product: (subdir, prefix)}.
+    The argo profile lines also get the adjusted values, taken from the argo_levels CSV files (the profile CSV does not hold them),
+    so a backfilled point is the same as the one the run wrote."""
     lines = Lines()
+    adjusted = argo_adjusted_by_profile(folder, *files['argo_levels']) if 'argo_levels' in files else {}
     for product, (subdir, prefix) in files.items():
-        d = os.path.join(folder, subdir)
-        if not os.path.isdir(d):
-            continue
-        for name in sorted(os.listdir(d)):
-            if name.startswith(prefix + '_') and name.endswith('.csv') and name[len(prefix) + 1:-4].count('-') == 2:
-                with open(os.path.join(d, name), newline='') as f:
-                    rows = read_csv_rows(f)
-                lines.malformed += rows.malformed           # a cut-off row is left out, not sent as a partial point
-                lines.extend(lines_for_rows(product, rows, voyage))
+        for path in _csv_files(folder, subdir, prefix):
+            with open(path, newline='') as f:
+                rows = read_csv_rows(f)
+            lines.malformed += rows.malformed           # a cut-off row is left out, not sent as a partial point
+            if product == 'argo':
+                rows = [dict(r, **adjusted.get((r.get('platform_number'), r.get('cycle_number'), r.get('profile_time_utc')), {}))
+                        for r in rows]
+            lines.extend(lines_for_rows(product, rows, voyage))
     return lines

@@ -6,6 +6,18 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
+## Unreleased
+
+### Added
+
+- **The `argo_profiles` points in InfluxDB carry the adjusted temperature and salinity.** New fields `temp_adjusted_degC`,
+  `psal_adjusted_psu` (numbers) and `temp_adjusted_qc`, `psal_adjusted_qc` (text), taken from the same level as the raw `temp_degC` and
+  `psal_psu` (the shallowest level with a temperature, within 15 dbar), so a dashboard can prefer the adjusted value and fall back to the
+  raw one. A float in real-time mode has no adjusted values: the fields are left out of its point. Nothing else changes: the CSV columns
+  of the profile file, the levels file and the NetCDF files are as they were (the values are already in the levels file), and a setting
+  needs no change. `backfill` builds the same fields from the levels file, so to give points written earlier the new fields run
+  `free-underway-data backfill` once for the voyage (it is safe to repeat; see [Recover and rebuild](docs/sops/recover-and-rebuild.md)).
+
 ## 0.2.0 - 2026-11-30
 
 ### Added

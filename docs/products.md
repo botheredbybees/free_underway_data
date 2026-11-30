@@ -176,6 +176,14 @@ Do not treat an empty `chlor_a_mg_m3` next to a box mean as a fault: the nearest
   - `argo/argo_profile_levels_nearby_<date>.csv`: one row per level of each of those profiles, shallowest first. Join the two
     on `platform_number` and `cycle_number`.
   Argo and its biogeochemical version share the `argo` folder.
+- **In InfluxDB:** the `argo_profiles` point also carries `temp_adjusted_degC` and `psal_adjusted_psu` (numbers, 3 decimals) and
+  `temp_adjusted_qc` and `psal_adjusted_qc` (text flags), so a dashboard can show the adjusted value where there is one and the raw
+  one where there is not. They are the adjusted values of the **same level** as the raw `temp_degC` and `psal_psu` (the shallowest level with a
+  temperature, within 15 dbar). A real-time-mode float has no adjusted values, so the fields are left out of its point (never 0 and never
+  empty text). The profile CSV does not have these four columns and its columns have not changed: the values are in the levels file
+  (`temp_adjusted_degC` and the others, one row per level). `backfill` derives the same four fields from the levels file of the same
+  profile (matched on `platform_number`, `cycle_number` and `profile_time_utc`), so a refilled point equals the one the run wrote; a profile
+  with no rows in the levels file is refilled without them.
 
 Profile file columns:
 

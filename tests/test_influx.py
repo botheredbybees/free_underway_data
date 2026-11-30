@@ -13,6 +13,7 @@ from free_underway_data.registry import FILES
 from free_underway_data.runner import run
 from free_underway_data.sinks import influx as si
 from free_underway_data.sinks._lineproto import escape_tag
+from free_underway_data.sources.argo import ARGO_COLUMNS, ARGO_LEVEL_COLUMNS, fetch_argo
 from free_underway_data.sources.osmc import DRIFTER_COLUMNS
 from free_underway_data.writer import append_rows, day_file
 
@@ -267,3 +268,122 @@ def test_an_arctic_sea_ice_point_carries_the_arctic_dataset_tag_and_an_antarctic
     assert tags['dataset'] == 'asi-AMSR2-s3125-v5.4'
     _, tags, _, _ = parse(si.line_for_row('sea_ice', {k: v for k, v in arctic.items() if k != 'source'}, 'VOYAGE01'))
     assert tags['dataset'] == 'asi-AMSR2-s3125-v5.4'                 # an old file without the column is Antarctic
+
+
+# --- Adjusted Argo values in the profile point -----------------------------------------------------------------------
+
+ADJ_LIST = ('platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type,data_mode\n'
+            ',,UTC,degrees_north,degrees_east,,,\n'
+            '5905558,104,2026-11-26T13:37:20Z,-43.5,147.5,APEX,846,A\n'
+            '1902027,368,2026-11-26T15:29:53Z,-43.4,147.4,ARVOR,844,R\n'
+            '7777777,5,2026-11-26T01:00:00Z,-43.6,147.6,SOLO_II,853,A\n')
+LEVEL_HEAD = ('pres,temp,temp_qc,psal,psal_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc,pres_adjusted,'
+              'pres_adjusted_qc,data_mode\ndecibar,degree_C,,PSU,,degree_C,,PSU,,decibar,,\n')
+LEVELS_BY_PLATFORM = {
+    '5905558': LEVEL_HEAD + '0.3,15.718,1,34.968,1,15.7184,1,34.9686,2,0.3,1,A\n1.5,15.5,1,34.97,1,15.4,1,34.9,1,1.5,1,A\n',
+    '1902027': LEVEL_HEAD + '0.5,9.1,1,34.1,1,NaN,,NaN,,NaN,,R\n',                                    # real time: no adjusted
+    '7777777': LEVEL_HEAD + '0.2,,,,,12.5,1,34.2,1,0.2,1,A\n3.0,11.1,1,34.2,1,11.0,1,34.0,1,3.0,1,A\n20.0,8,1,34,1,8,1,34,1,20,1,A\n',
+}
+
+
+class AdjResponse:
+    def __init__(self, text):
+        self.text = text
+        self.content = text.encode()
+
+
+class AdjNet:
+    def get(self, url):
+        if 'distinct' in url:
+            return AdjResponse(ADJ_LIST)
+        for platform, text in LEVELS_BY_PLATFORM.items():
+            if f'%22{platform}%22' in url or f'"{platform}"' in url:
+                return AdjResponse(text)
+        raise AssertionError('unexpected ' + url)
+
+
+ADJ_NOW = dt.datetime(2026, 11, 27, 19, 45, tzinfo=UTC)
+
+
+def live_argo_rows():
+    return fetch_argo(ADJ_NOW, (dt.datetime(2026, 11, 27, 19, 18, tzinfo=UTC), -43.27, 147.56), AdjNet(), state={})
+
+
+def write_argo_day(tmp_path, with_levels=True, skip_levels_of=()):
+    folder = str(make_voyage(tmp_path) / OUT_DIRNAME)
+    rows = live_argo_rows()
+    for sub, cols, row in rows:
+        if sub == 'argo_levels' and (not with_levels or row['platform_number'] in skip_levels_of):
+            continue
+        append_rows(day_file(folder, sub, ADJ_NOW), cols, [row])
+    return folder, rows
+
+
+def argo_profile_lines(lines):
+    return {parse(l)[1]['platform_number']: l for l in lines if l.startswith('argo_profiles,')}
+
+
+def test_argo_line_has_the_adjusted_fields_only_when_the_row_has_them():
+    row = dict(ARGO, temp_adjusted_degC='15.718', psal_adjusted_psu='34.969', temp_adjusted_qc='1', psal_adjusted_qc='2')
+    _, _, fields, _ = parse(si.line_for_row('argo', row, 'V'))
+    assert fields['temp_adjusted_degC'] == '15.718' and fields['psal_adjusted_psu'] == '34.969'
+    assert fields['temp_adjusted_qc'] == '"1"' and fields['psal_adjusted_qc'] == '"2"'
+    for blank in ('', None):
+        row = dict(ARGO, temp_adjusted_degC=blank, psal_adjusted_psu=blank, temp_adjusted_qc=blank, psal_adjusted_qc=blank)
+        _, _, fields, _ = parse(si.line_for_row('argo', row, 'V'))
+        assert not [k for k in fields if 'adjusted' in k]
+    _, _, fields, _ = parse(si.line_for_row('argo', ARGO, 'V'))
+    assert not [k for k in fields if 'adjusted' in k]
+
+
+def test_backfilled_profile_lines_equal_the_live_lines_for_every_profile(tmp_path):
+    folder, rows = write_argo_day(tmp_path)
+    live = argo_profile_lines(si.line_for_row(s, r, 'V') for s, _, r in rows if s == 'argo')
+    back = argo_profile_lines(si.backfill_lines(folder, 'V', FILES))
+    assert set(live) == set(back) == {'5905558', '1902027', '7777777'}
+    assert back == live
+    assert parse(live['5905558'])[2]['temp_adjusted_degC'] == '15.718'
+    assert parse(live['5905558'])[2]['psal_adjusted_qc'] == '"2"'
+
+
+def test_backfill_realtime_profile_has_no_adjusted_fields_and_no_error(tmp_path):
+    folder, _ = write_argo_day(tmp_path)
+    line = argo_profile_lines(si.backfill_lines(folder, 'V', FILES))['1902027']
+    assert not [k for k in parse(line)[2] if 'adjusted' in k]
+
+
+def test_backfill_uses_the_shallowest_level_with_a_raw_temperature_like_the_live_path(tmp_path):
+    folder, _ = write_argo_day(tmp_path)
+    fields = parse(argo_profile_lines(si.backfill_lines(folder, 'V', FILES))['7777777'])[2]
+    assert fields['pres_dbar'] == '3.0' and fields['temp_adjusted_degC'] == '11.0' and fields['psal_adjusted_psu'] == '34.0'   # not the 0.2 dbar row
+
+
+def test_backfill_without_a_levels_file_or_levels_rows_gives_plain_profile_lines(tmp_path):
+    folder, _ = write_argo_day(tmp_path, skip_levels_of=('5905558',))
+    lines = argo_profile_lines(si.backfill_lines(folder, 'V', FILES))
+    assert len(lines) == 3 and not [k for k in parse(lines['5905558'])[2] if 'adjusted' in k]
+    other = tmp_path / 'other'
+    other.mkdir()
+    folder2, _ = write_argo_day(other, with_levels=False)
+    assert not any('adjusted' in l for l in argo_profile_lines(si.backfill_lines(folder2, 'V', FILES)).values())
+
+
+def test_backfill_leaves_the_level_lines_alone_and_ignores_a_profile_deeper_than_15_dbar(tmp_path):
+    folder, rows = write_argo_day(tmp_path)
+    level_lines = [l for l in si.backfill_lines(folder, 'V', FILES) if l.startswith('argo_levels,')]
+    assert level_lines == [x for x in (si.line_for_row(s, r, 'V') for s, _, r in rows if s == 'argo_levels') if x]
+    deep = str(tmp_path / 'deep')
+    append_rows(day_file(deep, 'argo', ADJ_NOW), ARGO_COLUMNS, [ARGO])
+    append_rows(day_file(deep, 'argo_levels', ADJ_NOW), ARGO_LEVEL_COLUMNS, [
+        {'platform_number': '5905558', 'cycle_number': '104', 'profile_time_utc': '2026-11-26T13:37:20Z', 'pres_dbar': '40',
+         'temp_degC': '12', 'temp_adjusted_degC': '12.1', 'temp_adjusted_qc': '1'}])
+    [line] = [l for l in si.backfill_lines(deep, 'V', FILES) if l.startswith('argo_profiles,')]
+    assert not [k for k in parse(line)[2] if 'adjusted' in k]
+
+
+def test_backfill_still_counts_a_malformed_row_once(tmp_path):
+    folder, _ = write_argo_day(tmp_path)
+    with open(day_file(folder, 'argo_levels', ADJ_NOW), 'a') as f:
+        f.write('5905558,104,2026-11-26T13:37:20Z,A,5.0\n')            # cut off
+    lines = si.backfill_lines(folder, 'V', FILES)
+    assert lines.malformed == 1

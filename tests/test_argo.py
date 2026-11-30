@@ -116,6 +116,57 @@ def test_argo_summary_row_is_blank_when_the_shallowest_sample_is_deeper_than_15_
     assert len(only(rows, 'argo_levels')) == 4                                    # but the levels are all there
 
 
+ARGO_COLUMNS_BEFORE = ['first_seen_utc', 'ship_time_utc', 'ship_latitude', 'ship_longitude', 'platform_number', 'cycle_number',
+                       'profile_time_utc', 'profile_age_days', 'profile_latitude', 'profile_longitude', 'distance_km',
+                       'platform_type', 'wmo_inst_type', 'data_mode', 'pres_dbar', 'temp_degC', 'temp_qc', 'psal_psu',
+                       'psal_qc', 'source']
+ADJUSTED_KEYS = ('temp_adjusted_degC', 'psal_adjusted_psu', 'temp_adjusted_qc', 'psal_adjusted_qc')
+ADJUSTED_LEVELS = ('pres,temp,temp_qc,psal,psal_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc\n'
+                   'decibar,degree_C,,PSU,,degree_C,,PSU,\n'
+                   '0.3,15.718,1,34.968,1,15.7184,1,34.9686,2\n1.5,15.5,1,34.97,1,15.4,1,34.9,1\n')
+REALTIME_LEVELS = ('pres,temp,temp_qc,psal,psal_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc\n'
+                   'decibar,degree_C,,PSU,,degree_C,,PSU,\n0.3,15.718,1,34.968,1,NaN,,NaN,\n')
+
+
+def test_argo_summary_columns_are_unchanged():
+    assert argo.ARGO_COLUMNS == ARGO_COLUMNS_BEFORE
+
+
+def test_argo_summary_row_carries_the_adjusted_values_of_the_same_level_as_the_raw_ones():
+    rows = fetch_argo(NOW, POS, FakeNet([('distinct', ARGO_LIST), ('orderBy', ADJUSTED_LEVELS)]), state={})
+    first = only(rows, 'argo')[0]
+    assert first['pres_dbar'] == '0.3' and first['temp_degC'] == '15.718'
+    assert first['temp_adjusted_degC'] == '15.718' and first['psal_adjusted_psu'] == '34.969'      # 3 decimals, as the raw ones
+    assert first['temp_adjusted_qc'] == '1' and first['psal_adjusted_qc'] == '2'                   # from 0.3 dbar, not 1.5
+
+
+def test_argo_realtime_profile_has_no_adjusted_values():
+    rows = fetch_argo(NOW, POS, FakeNet([('distinct', ARGO_LIST), ('orderBy', REALTIME_LEVELS)]), state={})
+    first = only(rows, 'argo')[0]
+    assert first['temp_degC'] == '15.718'
+    for k in ADJUSTED_KEYS:
+        assert first[k] in ('', None)
+
+
+def test_argo_summary_csv_has_the_old_header_and_cell_count(tmp_path):
+    from free_underway_data.writer import append_rows
+    rows = fetch_argo(NOW, POS, FakeNet([('distinct', ARGO_LIST), ('orderBy', ADJUSTED_LEVELS)]), state={})
+    row = only(rows, 'argo')[0]
+    path = str(tmp_path / 'argo' / 'argo_profiles_nearby_2026-11-27.csv')
+    append_rows(path, argo.ARGO_COLUMNS, [row])
+    header, data = open(path).read().splitlines()
+    assert header.split(',') == ARGO_COLUMNS_BEFORE
+    assert len(data.split(',')) == len(ARGO_COLUMNS_BEFORE)
+    assert '15.7184' not in data and '34.969' not in data
+
+
+def test_argo_adjusted_values_with_no_raw_temperature_level_within_15_dbar_are_blank():
+    deep = ADJUSTED_LEVELS.replace('0.3,15.718', '40.0,15.718').replace('\n1.5,', '\n60.0,')
+    rows = fetch_argo(NOW, POS, FakeNet([('distinct', ARGO_LIST), ('orderBy', deep)]), state={})
+    first = only(rows, 'argo')[0]
+    assert first['temp_degC'] == '' and not any(first.get(k) for k in ADJUSTED_KEYS)
+
+
 def test_argo_no_profiles_is_not_an_error():
     net = FakeNet([('distinct', ProductError('HTTP 404 from x: Your query produced no matching results'))])
     assert fetch_argo(NOW, POS, net, state={}) == []

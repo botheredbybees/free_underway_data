@@ -141,6 +141,14 @@ def shallowest_with(rows, variable, max_pres=NEAR_SURFACE_DBAR):
     return None
 
 
+def argo_adjusted_fields(level):
+    """The float's adjusted temperature and salinity (and their quality flags) at the summary row's level, for the InfluxDB point.
+    Empty for a real-time-mode float. Kept out of ARGO_COLUMNS on purpose: the CSV record does not change; the same values are
+    in the levels file."""
+    return {'temp_adjusted_degC': fnum(level.get('temp_adjusted'), 3), 'temp_adjusted_qc': (level.get('temp_adjusted_qc') or '').strip(),
+            'psal_adjusted_psu': fnum(level.get('psal_adjusted'), 3), 'psal_adjusted_qc': (level.get('psal_adjusted_qc') or '').strip()}
+
+
 def argo_row_common(now, pos, p):
     valid = parse_time(p['time'])
     return {'first_seen_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -204,6 +212,7 @@ def fetch_argo(now, pos, net, state=None, options=None, as_of=False, **_):
                     'temp_degC': fnum(level.get('temp'), 3), 'temp_qc': (level.get('temp_qc') or '').strip(),
                     'psal_psu': fnum(level.get('psal'), 3), 'psal_qc': (level.get('psal_qc') or '').strip(),
                     'source': f'Argo GDAC via Ifremer ERDDAP {ARGO_CORE_DATASET}'})
+        row.update(argo_adjusted_fields(level))        # for the InfluxDB point only: not in ARGO_COLUMNS, so the CSV is unchanged
         out.append(('argo', ARGO_COLUMNS, row))
         out.extend(('argo_levels', ARGO_LEVEL_COLUMNS, lr) for lr in argo_level_rows(p, rows, ARGO_LEVEL_COLUMNS, ARGO_CORE_LEVEL_MAP))
         newly_seen.append(f"{p['platform_number']}:{p['cycle_number']}")
