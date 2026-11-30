@@ -6,7 +6,7 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
-## Unreleased
+## 0.3.0 - 2026-11-30
 
 ### Added
 
@@ -27,6 +27,12 @@ before you update ([docs/sops/update.md](docs/sops/update.md)).
   BGC CSV files and the NetCDF files are exactly as they were (a column added part way through a day would put longer rows under the
   old header), so these values are in no file, `backfill` cannot rebuild them (it sends the raw fields only and does not remove adjusted
   fields a live run wrote), and profiles written before this change cannot get them. No setting changes.
+
+### Checks made for this release
+
+- The weekly-style smoke test was run against the real servers without the two Copernicus account variables, so the four Copernicus
+  products (`currents_sea_level`, `waves`, `chlorophyll_copernicus`, `sst_ostia`) were **not** checked live for this release; they are
+  covered by the unit and golden tests, and run on a ship that has the accounts.
 
 ## 0.2.0 - 2026-11-30
 
