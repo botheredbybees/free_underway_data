@@ -460,3 +460,97 @@ def test_a_normal_platform_number_is_asked_for_exactly_as_before():
     net = FakeNet([('orderBy', ARGO_LEVELS)])
     argo.argo_levels('5906039', '12', net)
     assert 'platform_number=%225906039%22&cycle_number=12' in net.urls[0]
+
+
+# --- Argo BGC adjusted values in the profile row (InfluxDB point only) --------------------------------------------------
+
+ARGO_BGC_COLUMNS_BEFORE = (
+    ['first_seen_utc', 'ship_time_utc', 'ship_latitude', 'ship_longitude', 'platform_number', 'cycle_number', 'profile_time_utc',
+     'profile_age_days', 'profile_latitude', 'profile_longitude', 'distance_km', 'platform_type', 'wmo_inst_type', 'pres_dbar',
+     'temp_degC', 'temp_qc', 'psal_psu', 'psal_qc', 'doxy_umol_kg', 'doxy_qc', 'nitrate_umol_kg', 'nitrate_qc', 'ph_total', 'ph_qc',
+     'chla_mg_m3', 'chla_qc', 'bbp700_per_m', 'bbp700_qc', 'downwelling_par_umol_quanta_m2_s', 'par_qc', 'source'])
+ARGO_BGC_LEVEL_COLUMNS_BEFORE = [
+    'platform_number', 'cycle_number', 'profile_time_utc', 'pres_dbar', 'pres_qc', 'temp_degC', 'temp_qc', 'psal_psu', 'psal_qc',
+    'doxy_umol_kg', 'doxy_qc', 'nitrate_umol_kg', 'nitrate_qc', 'ph_total', 'ph_qc', 'chla_mg_m3', 'chla_qc', 'bbp700_per_m',
+    'bbp700_qc', 'downwelling_par_umol_quanta_m2_s', 'par_qc']
+BGC_ADJ_HEAD = ('pres,temp,temp_qc,psal,psal_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc,'
+                'doxy,doxy_qc,doxy_adjusted,doxy_adjusted_qc,nitrate,nitrate_qc,nitrate_adjusted,nitrate_adjusted_qc,'
+                'ph_in_situ_total,ph_in_situ_total_qc,ph_in_situ_total_adjusted,ph_in_situ_total_adjusted_qc,'
+                'chla,chla_qc,chla_adjusted,chla_adjusted_qc,bbp700,bbp700_qc,bbp700_adjusted,bbp700_adjusted_qc,'
+                'downwelling_par,downwelling_par_qc,downwelling_par_adjusted,downwelling_par_adjusted_qc\n'
+                'decibar,degree_Celsius,,psu,,degree_Celsius,,psu,,micromole/kg,,micromole/kg,,micromole/kg,,micromole/kg,,'
+                'dimensionless,,dimensionless,,mg/m3,,mg/m3,,m-1,,m-1,,microMoleQuanta/m^2/sec,,microMoleQuanta/m^2/sec,\n')
+BGC_ADJ_LEVELS = (BGC_ADJ_HEAD
+                  # 4.4 dbar: temperature and salinity only (their adjusted values are not those of the sensors' level)
+                  + '4.4,8.595,1,34.314,1,8.6,1,34.32,2' + ',NaN, ' * 12 + '\n'
+                  # 7.76 dbar: every sensor, adjusted values differ from the raw ones; pH has no adjusted value
+                  + '7.76,8.5965,8,34.3152,8,8.7,2,34.33,1,275.09,3,276.12,1,11.45,3,11.5,2,40.5,4,NaN, ,0.777,3,0.5,2,'
+                    '0.0017925,1,0.0017,1,0.575,2,0.55,1\n'
+                  # 11.7 dbar: other adjusted values, which must not be taken
+                  + '11.7,8.599,8,34.31,8,8.8,1,34.4,1,275.0,3,299.0,2,11.56,3,12.0,3,42.0,4,43.0,1,0.7844,3,0.9,3,'
+                    '0.001966,1,0.002,2,0.5747,2,0.6,2\n')
+BGC_REALTIME_LEVELS = (BGC_ADJ_HEAD + '7.76,8.5965,1,34.3152,1,NaN, ,NaN, ,275.09,3,NaN, ,11.45,3,NaN, ,40.5,4,NaN, ,0.777,3,'
+                       'NaN, ,0.0017925,1,NaN, ,0.575,2,NaN, \n')
+BGC_ADJUSTED_KEYS = [k for _n, c, q, _d in argo.ARGO_BGC_ADJUSTED for k in (c, q)] + [
+    'temp_adjusted_degC', 'temp_adjusted_qc', 'psal_adjusted_psu', 'psal_adjusted_qc']
+
+
+def test_argo_bgc_columns_are_unchanged():
+    assert ARGO_BGC_COLUMNS == ARGO_BGC_COLUMNS_BEFORE
+    assert ARGO_BGC_LEVEL_COLUMNS == ARGO_BGC_LEVEL_COLUMNS_BEFORE
+
+
+def test_argo_bgc_asks_erddap_for_the_adjusted_fields():
+    net = bgc_net(BGC_ADJ_LEVELS)
+    fetch_argo_bgc(NOW, POS, net, state={})
+    asked = net.urls[1].split('tabledap/')[1].split('&')[0].replace('%2C', ',').split(',')
+    for f in ('temp_adjusted', 'temp_adjusted_qc', 'psal_adjusted', 'psal_adjusted_qc', 'doxy_adjusted', 'doxy_adjusted_qc',
+              'nitrate_adjusted', 'nitrate_adjusted_qc', 'ph_in_situ_total_adjusted', 'ph_in_situ_total_adjusted_qc', 'chla_adjusted',
+              'chla_adjusted_qc', 'bbp700_adjusted', 'bbp700_adjusted_qc', 'downwelling_par_adjusted',
+              'downwelling_par_adjusted_qc'):
+        assert f in asked
+    assert len(asked) == len(set(asked))
+
+
+def test_argo_bgc_row_carries_each_sensors_adjusted_value_and_flag_from_the_same_level_as_its_raw_value():
+    [row] = only(fetch_argo_bgc(NOW, POS, bgc_net(BGC_ADJ_LEVELS), state={}), 'argo_bgc')
+    assert row['doxy_umol_kg'] == '275.09' and row['doxy_adjusted_umol_kg'] == '276.12' and row['doxy_adjusted_qc'] == '1'
+    assert row['nitrate_adjusted_umol_kg'] == '11.5' and row['nitrate_adjusted_qc'] == '2'
+    assert row['chla_adjusted_mg_m3'] == '0.5' and row['chla_adjusted_qc'] == '2'
+    assert row['bbp700_adjusted_per_m'] == '0.0017' and row['bbp700_adjusted_qc'] == '1'
+    assert row['downwelling_par_adjusted_umol_quanta_m2_s'] == '0.55' and row['par_adjusted_qc'] == '1'
+    assert row['ph_total'] == '40.5' and row['ph_adjusted_total'] == '' and row['ph_adjusted_qc'] == ''     # not borrowed from 11.7 dbar
+    # temperature and salinity: the summary row's own level (4.4 dbar)
+    assert row['pres_dbar'] == '4.4' and row['temp_degC'] == '8.595'
+    assert row['temp_adjusted_degC'] == '8.6' and row['temp_adjusted_qc'] == '1'
+    assert row['psal_adjusted_psu'] == '34.32' and row['psal_adjusted_qc'] == '2'
+
+
+def test_argo_bgc_realtime_float_has_no_adjusted_values():
+    [row] = only(fetch_argo_bgc(NOW, POS, bgc_net(BGC_REALTIME_LEVELS), state={}), 'argo_bgc')
+    assert row['doxy_umol_kg'] == '275.09'
+    for k in BGC_ADJUSTED_KEYS:
+        assert row[k] == ''
+
+
+def test_argo_bgc_csv_rows_and_header_are_the_old_ones(tmp_path):
+    from free_underway_data.writer import append_rows
+    rows = fetch_argo_bgc(NOW, POS, bgc_net(BGC_ADJ_LEVELS), state={})
+    for sub, cols, header in (('argo_bgc', ARGO_BGC_COLUMNS, ARGO_BGC_COLUMNS_BEFORE),
+                              ('argo_bgc_levels', ARGO_BGC_LEVEL_COLUMNS, ARGO_BGC_LEVEL_COLUMNS_BEFORE)):
+        path = str(tmp_path / f'{sub}.csv')
+        append_rows(path, cols, [r for s, _c, r in rows if s == sub])
+        lines = open(path).read().splitlines()
+        assert lines[0].split(',') == header
+        assert all(len(line.split(',')) == len(header) for line in lines)
+        assert '276.12' not in '\n'.join(lines) and '34.32' not in '\n'.join(lines)
+    assert len(only(rows, 'argo_bgc_levels')) == 3
+    for lr in only(rows, 'argo_bgc_levels'):
+        assert set(lr) == set(ARGO_BGC_LEVEL_COLUMNS)
+
+
+def test_argo_bgc_profile_with_no_levels_has_no_adjusted_values():
+    [row] = only(fetch_argo_bgc(NOW, POS, FakeNet([('distinct', BGC_LIST), ('orderBy', BGC_ADJ_HEAD)]), state={}), 'argo_bgc')
+    assert row['pres_dbar'] == '' and row['temp_degC'] == ''
+    for k in BGC_ADJUSTED_KEYS:
+        assert row[k] == ''

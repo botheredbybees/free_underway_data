@@ -22,7 +22,7 @@ Run
 
 What is kept in the repository, and under whose terms
   responses/ holds recorded answers from three public servers, used only by these tests (never by the tool, and not in the installed
-  package), about 250,000 bytes in all. A test (tests/test_recorded_answers_size.py) fails when they pass 300,000 bytes, so they
+  package), about 290,000 bytes in all. A test (tests/test_recorded_answers_size.py) fails when they pass 300,000 bytes, so they
   cannot grow unnoticed. They are the providers' data and the providers' terms apply:
     NOAA CoastWatch ERDDAP, MUR sea surface temperature (jplMURSST41, JPL, NASA MEaSUREs) and VIIRS NOAA-20 chlorophyll (NASA/NOAA
       NESDIS CoastWatch). Terms: https://coastwatch.pfeg.noaa.gov/erddap/ and https://coastwatch.noaa.gov/erddap/ (each dataset's
@@ -52,6 +52,8 @@ Re-recording (needs the internet; the answers and so the expected files change, 
   (or two positions, run in sequence into the same tree and state, if no single one has all three).
 
 Recorded on 2026-11-29: one position (-45.0, 150.0), now 2026-11-29T05:36:33Z. All five servers answered; no gaps.
+Re-recorded on 2026-11-30: the one levels answer of the biogeochemical profile (platform 2903453, cycle 130), now asked for with the
+  adjusted and adjusted-flag variables as well; its raw columns equal the first recording's, and it holds real adjusted values.
 
 What the recorded data cannot reach
   The recorded Argo and drifter data contain no tag value that needs InfluxDB tag escaping (a comma, a space, an equals sign or a

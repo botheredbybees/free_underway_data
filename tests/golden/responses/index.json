@@ -8,9 +8,6 @@
  "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats-synthetic-BGC.csv?platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type&time%3E=2026-11-19T05:36:33Z&latitude%3E=-47.698&latitude%3C=-42.302&longitude%3E=146.185&longitude%3C=153.815&distinct()": {
   "file": "e39627c2d9d22064ab7b78917d024db0fa788064.txt"
  },
- "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats-synthetic-BGC.csv?pres,pres_qc,temp,temp_qc,psal,psal_qc,doxy,doxy_qc,nitrate,nitrate_qc,ph_in_situ_total,ph_in_situ_total_qc,chla,chla_qc,bbp700,bbp700_qc,downwelling_par,downwelling_par_qc&platform_number=%222903453%22&cycle_number=130&orderBy(%22pres%22)": {
-  "file": "1d44382ef9e7cfe54d695b3102f6e12c658a5b6f.txt"
- },
  "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?platform_number,cycle_number,time,latitude,longitude,platform_type,wmo_inst_type,data_mode&time%3E=2026-11-19T05:36:33Z&latitude%3E=-47.698&latitude%3C=-42.302&longitude%3E=146.185&longitude%3C=153.815&distinct()": {
   "file": "7d4c01e20f4bacd0b1b260127b9fa1891fe6bb4b.txt"
  },
@@ -28,5 +25,8 @@
  },
  "https://osmc.noaa.gov/erddap/tabledap/OSMC_flattened.csv?platform_code,time,latitude,longitude&platform_type=%22DRIFTING%20BUOYS%22&platform_code=%227810060%22&time%3E=2026-11-27T05:36:33Z": {
   "file": "7ea68709dc608cf71a345b5617cfaf62f37e8e67.txt"
+ },
+ "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats-synthetic-BGC.csv?pres,pres_qc,temp,temp_qc,psal,psal_qc,doxy,doxy_qc,nitrate,nitrate_qc,ph_in_situ_total,ph_in_situ_total_qc,chla,chla_qc,bbp700,bbp700_qc,downwelling_par,downwelling_par_qc,temp_adjusted,temp_adjusted_qc,psal_adjusted,psal_adjusted_qc,doxy_adjusted,doxy_adjusted_qc,nitrate_adjusted,nitrate_adjusted_qc,ph_in_situ_total_adjusted,ph_in_situ_total_adjusted_qc,chla_adjusted,chla_adjusted_qc,bbp700_adjusted,bbp700_adjusted_qc,downwelling_par_adjusted,downwelling_par_adjusted_qc&platform_number=%222903453%22&cycle_number=130&orderBy(%22pres%22)": {
+  "file": "9eeab588adf05f0bf66fff2c15509c17bc72cd2c.txt"
  }
 }

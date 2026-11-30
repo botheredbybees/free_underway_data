@@ -17,6 +17,16 @@ before you update ([docs/sops/update.md](docs/sops/update.md)).
   of the profile file, the levels file and the NetCDF files are as they were (the values are already in the levels file), and a setting
   needs no change. `backfill` builds the same fields from the levels file, so to give points written earlier the new fields run
   `free-underway-data backfill` once for the voyage (it is safe to repeat; see [Recover and rebuild](docs/sops/recover-and-rebuild.md)).
+- **The `argo_bgc_profiles` points in InfluxDB carry each sensor's adjusted value and flag.** New fields: `doxy_adjusted_umol_kg`,
+  `nitrate_adjusted_umol_kg`, `ph_adjusted_total`, `chla_adjusted_mg_m3`, `bbp700_adjusted_per_m`,
+  `downwelling_par_adjusted_umol_quanta_m2_s` (numbers) and `doxy_adjusted_qc`, `nitrate_adjusted_qc`, `ph_adjusted_qc`,
+  `chla_adjusted_qc`, `bbp700_adjusted_qc`, `par_adjusted_qc` (text), taken from the same level as that sensor's raw value, and
+  `temp_adjusted_degC`, `psal_adjusted_psu`, `temp_adjusted_qc`, `psal_adjusted_qc` from the level of the temperature. A sensor with
+  no adjusted value (real-time mode, or no adjustment) has the fields left out of its point, never 0 or empty text. The run now also
+  asks ERDDAP for the `_adjusted` and `_adjusted_qc` variables of the biogeochemical dataset (all exist in it). **Live only:** the two
+  BGC CSV files and the NetCDF files are exactly as they were (a column added part way through a day would put longer rows under the
+  old header), so these values are in no file, `backfill` cannot rebuild them (it sends the raw fields only and does not remove adjusted
+  fields a live run wrote), and profiles written before this change cannot get them. No setting changes.
 
 ## 0.2.0 - 2026-11-30
 

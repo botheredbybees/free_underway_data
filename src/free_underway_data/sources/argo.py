@@ -35,6 +35,17 @@ ARGO_BGC_VARS = [
 ]
 ARGO_BGC_COLUMNS = (ARGO_COMMON + ['pres_dbar', 'temp_degC', 'temp_qc', 'psal_psu', 'psal_qc']
                     + [c for v in ARGO_BGC_VARS for c in (v[1], v[2])] + ['source'])
+# The adjusted value and flag of each sensor (ERDDAP variables <name>_adjusted and <name>_adjusted_qc): (ERDDAP variable, value
+# column, flag column, digits). For the InfluxDB point only, so they are not in ARGO_BGC_COLUMNS or ARGO_BGC_LEVEL_COLUMNS and
+# the CSV files do not change.
+ARGO_BGC_ADJUSTED = [
+    ('doxy', 'doxy_adjusted_umol_kg', 'doxy_adjusted_qc', 2),
+    ('nitrate', 'nitrate_adjusted_umol_kg', 'nitrate_adjusted_qc', 2),
+    ('ph_in_situ_total', 'ph_adjusted_total', 'ph_adjusted_qc', 4),
+    ('chla', 'chla_adjusted_mg_m3', 'chla_adjusted_qc', 4),
+    ('bbp700', 'bbp700_adjusted_per_m', 'bbp700_adjusted_qc', 7),
+    ('downwelling_par', 'downwelling_par_adjusted_umol_quanta_m2_s', 'par_adjusted_qc', 3),
+]
 
 
 def longitude_ranges(lon, dlon):
@@ -109,7 +120,10 @@ ARGO_LEVEL_COLUMNS = ['platform_number', 'cycle_number', 'profile_time_utc', 'da
                       'temp_qc', 'psal_psu', 'psal_qc', 'pres_adjusted_dbar', 'pres_adjusted_qc', 'temp_adjusted_degC',
                       'temp_adjusted_qc', 'psal_adjusted_psu', 'psal_adjusted_qc']
 ARGO_BGC_LEVEL_FIELDS = (['pres', 'pres_qc', 'temp', 'temp_qc', 'psal', 'psal_qc']
-                         + [x for v in ARGO_BGC_VARS for x in (v[0], v[0] + '_qc')])
+                         + [x for v in ARGO_BGC_VARS for x in (v[0], v[0] + '_qc')]
+                         # asked for the InfluxDB point only; not written to the levels file
+                         + ['temp_adjusted', 'temp_adjusted_qc', 'psal_adjusted', 'psal_adjusted_qc']
+                         + [x for v in ARGO_BGC_VARS for x in (v[0] + '_adjusted', v[0] + '_adjusted_qc')])
 ARGO_BGC_LEVEL_COLUMNS = (['platform_number', 'cycle_number', 'profile_time_utc', 'pres_dbar', 'pres_qc', 'temp_degC',
                            'temp_qc', 'psal_psu', 'psal_qc'] + [c for v in ARGO_BGC_VARS for c in (v[1], v[2])])
 ARGO_BGC_MAX_NEW_PER_RUN = 15          # BGC profiles have many more levels and variables
@@ -250,6 +264,11 @@ def fetch_argo_bgc(now, pos, net, state=None, options=None, as_of=False, **_):
             r = shallowest_with(rows, name) or {}
             row[col] = fnum(r.get(name), digits)
             row[qccol] = (r.get(name + '_qc') or '').strip()
+        row.update(argo_adjusted_fields(level))        # InfluxDB only: not in ARGO_BGC_COLUMNS, so the CSV is unchanged
+        for name, col, qccol, digits in ARGO_BGC_ADJUSTED:
+            r = shallowest_with(rows, name) or {}       # the same level as the sensor's raw value
+            row[col] = fnum(r.get(name + '_adjusted'), digits)
+            row[qccol] = (r.get(name + '_adjusted_qc') or '').strip()
         out.append(('argo_bgc', ARGO_BGC_COLUMNS, row))
         out.extend(('argo_bgc_levels', ARGO_BGC_LEVEL_COLUMNS, lr)
                    for lr in argo_level_rows(p, rows, ARGO_BGC_LEVEL_COLUMNS, ARGO_BGC_LEVEL_MAP))

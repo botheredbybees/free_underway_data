@@ -70,7 +70,9 @@ DOCS = {
                            chlorophyll, backscatter, PAR). Each sensor gives its shallowest valid value in the top 15 dbar,
                            which can be at a different depth for each sensor (the depth of temperature is pres_dbar), and its
                            own quality flag. This dataset has no data_mode. Near-surface sensor values are often flagged
-                           probably bad (3) or bad (4): use the flags.
+                           probably bad (3) or bad (4): use the flags. The adjusted values of each sensor (and of temperature
+                           and salinity), from the same level as the raw value, are in the InfluxDB point only, not in this
+                           file or the levels file.
   argo/argo_bgc_profile_levels_nearby_<date>.csv  Every level of each BGC profile: pressure, temperature, salinity and
                            the biogeochemical sensors, each with its quality flag, as delivered in the Argo synthetic profile.
 """,

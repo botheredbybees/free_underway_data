@@ -15,6 +15,9 @@ Layout (the bucket and org come from the configuration; the bucket defaults to s
     the profile points); cycle_number is a field, not a tag, to keep the number of series down. An argo_profiles point also has
     temp_adjusted_degC, psal_adjusted_psu, temp_adjusted_qc and psal_adjusted_qc, from the same level as its raw temp_degC and
     psal_psu; they are left out for a real-time-mode float (the profile CSV does not hold them, the levels CSV does);
+    an argo_bgc_profiles point also has, for each sensor, the adjusted value and flag from the same level as the raw value
+    (doxy_adjusted_umol_kg, doxy_adjusted_qc and so on) and the adjusted temperature and salinity with their flags; no CSV holds
+    these, so only a live run writes them and `backfill` cannot rebuild them;
   * drifters (NOAA OSMC surface drifting buoys) are one point per observation, stamped with the observation time, tag platform_code.
 An empty CSV field is left out of the point (no value is not a zero). Field types are fixed per column so a re-run cannot clash.
 """
@@ -61,6 +64,10 @@ SPEC = {
 ARGO_CORE_QC = ['pres_qc', 'temp_qc', 'psal_qc', 'pres_adjusted_qc', 'temp_adjusted_qc', 'psal_adjusted_qc']
 BGC_VALUES = ['doxy_umol_kg', 'nitrate_umol_kg', 'ph_total', 'chla_mg_m3', 'bbp700_per_m', 'downwelling_par_umol_quanta_m2_s']
 BGC_QC = ['doxy_qc', 'nitrate_qc', 'ph_qc', 'chla_qc', 'bbp700_qc', 'par_qc']
+BGC_ADJ_VALUES = ['doxy_adjusted_umol_kg', 'nitrate_adjusted_umol_kg', 'ph_adjusted_total', 'chla_adjusted_mg_m3',
+                  'bbp700_adjusted_per_m', 'downwelling_par_adjusted_umol_quanta_m2_s', 'temp_adjusted_degC', 'psal_adjusted_psu']
+BGC_ADJ_QC = ['doxy_adjusted_qc', 'nitrate_adjusted_qc', 'ph_adjusted_qc', 'chla_adjusted_qc', 'bbp700_adjusted_qc',
+              'par_adjusted_qc', 'temp_adjusted_qc', 'psal_adjusted_qc']      # the profile point only, written by a live run only
 PROFILE_GEOMETRY = ['profile_latitude', 'profile_longitude', 'distance_km']
 SPEC.update({
     'argo': dict(measurement='argo_profiles', time='profile_time_utc',
@@ -74,8 +81,8 @@ SPEC.update({
                                 'psal_adjusted_psu'], ints=['cycle_number'], strings=ARGO_CORE_QC),
     'argo_bgc': dict(measurement='argo_bgc_profiles', time='profile_time_utc',
                      tags=['platform_number', 'platform_type', 'wmo_inst_type'], const={'dataset': argo.ARGO_BGC_DATASET},
-                     floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],
-                     strings=['temp_qc', 'psal_qc', 'first_seen_utc'] + BGC_QC),
+                     floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES + BGC_ADJ_VALUES,
+                     ints=['cycle_number'], strings=['temp_qc', 'psal_qc', 'first_seen_utc'] + BGC_QC + BGC_ADJ_QC),
     'argo_bgc_levels': dict(measurement='argo_bgc_levels', time='profile_time_utc', level_pressure='pres_dbar',
                             tags=['platform_number'], const={'dataset': argo.ARGO_BGC_DATASET},
                             floats=['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],

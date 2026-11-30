@@ -155,7 +155,9 @@ What the state file holds: which Argo profiles and drifter observations were alr
     ```
 
     `backfill` reads every day file of the voyage and sends it. Repeating it is harmless: a point with the same name, tags and time is replaced by
-    identical values. For an older voyage add `--voyage OLDVOYAGE` (unless it is in `skip_voyages`). If the token is missing: `influx backfill failed:
+    identical values. One exception: the adjusted values of the `argo_bgc_profiles` points (`doxy_adjusted_umol_kg` and the others, see
+    [Products](../products.md)) are written by a live run only and are in no CSV, so `backfill` cannot rebuild them; it sends those points with the raw
+    fields only, and does not remove adjusted fields that a live run already wrote. For an older voyage add `--voyage OLDVOYAGE` (unless it is in `skip_voyages`). If the token is missing: `influx backfill failed:
     the InfluxDB token variable INFLUX_TOKEN is not set`; if InfluxDB is not enabled in the configuration: `influx backfill failed: InfluxDB output is not
     enabled (output.influx.enabled)`; if the server refuses: `influx backfill failed: http://... bucket satellite_context: HTTP 401: ...`. All exit 1.
 

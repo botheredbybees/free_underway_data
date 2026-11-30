@@ -387,3 +387,59 @@ def test_backfill_still_counts_a_malformed_row_once(tmp_path):
         f.write('5905558,104,2026-11-26T13:37:20Z,A,5.0\n')            # cut off
     lines = si.backfill_lines(folder, 'V', FILES)
     assert lines.malformed == 1
+
+
+# --- Argo BGC adjusted values in the profile point (live only) ----------------------------------------------------------
+
+def bgc_live_rows(levels):
+    import test_argo as ta
+    from free_underway_data.sources.argo import fetch_argo_bgc
+    net = ta.FakeNet([('distinct', ta.BGC_LIST), ('orderBy', levels)])
+    return fetch_argo_bgc(ADJ_NOW, (dt.datetime(2026, 11, 27, 19, 18, tzinfo=UTC), -43.27, 147.56), net, state={})
+
+
+def test_bgc_profile_line_has_the_adjusted_fields_from_the_row_and_none_when_blank():
+    import test_argo as ta
+    rows = bgc_live_rows(ta.BGC_ADJ_LEVELS)
+    [line] = [si.line_for_row(s, r, 'V') for s, _, r in rows if s == 'argo_bgc']
+    m, _, fields, _ = parse(line)
+    assert m == 'argo_bgc_profiles'
+    assert fields['doxy_adjusted_umol_kg'] == '276.12' and fields['doxy_adjusted_qc'] == '"1"'
+    assert fields['nitrate_adjusted_umol_kg'] == '11.5' and fields['nitrate_adjusted_qc'] == '"2"'
+    assert fields['chla_adjusted_mg_m3'] == '0.5' and fields['bbp700_adjusted_per_m'] == '0.0017'
+    assert fields['downwelling_par_adjusted_umol_quanta_m2_s'] == '0.55' and fields['par_adjusted_qc'] == '"1"'
+    assert fields['temp_adjusted_degC'] == '8.6' and fields['psal_adjusted_psu'] == '34.32'
+    assert fields['temp_adjusted_qc'] == '"1"' and fields['psal_adjusted_qc'] == '"2"'
+    assert fields['doxy_umol_kg'] == '275.09' and fields['doxy_qc'] == '"3"'
+    assert 'ph_adjusted_total' not in fields and 'ph_adjusted_qc' not in fields          # absent, not 0 and not ""
+    rt = bgc_live_rows(ta.BGC_REALTIME_LEVELS)
+    [line] = [si.line_for_row(s, r, 'V') for s, _, r in rt if s == 'argo_bgc']
+    assert not [k for k in parse(line)[2] if 'adjusted' in k]
+    assert 'doxy_umol_kg' in parse(line)[2]
+
+
+def test_bgc_levels_lines_do_not_carry_adjusted_fields():
+    import test_argo as ta
+    rows = bgc_live_rows(ta.BGC_ADJ_LEVELS)
+    lines = [si.line_for_row(s, r, 'V') for s, _, r in rows if s == 'argo_bgc_levels']
+    assert len(lines) == 3
+    for line in lines:
+        assert not [k for k in parse(line)[2] if 'adjusted' in k]
+
+
+def test_bgc_backfill_from_csv_gives_plain_profile_lines_without_error(tmp_path):
+    """The BGC levels CSV does not hold the adjusted values (a header change mid-day would corrupt a day file), so a backfilled
+    BGC profile line has the raw fields only. InfluxDB merges the fields of a point with the same series and time, so a backfill
+    does not remove adjusted fields the live run wrote."""
+    import test_argo as ta
+    folder = str(make_voyage(tmp_path) / OUT_DIRNAME)
+    rows = bgc_live_rows(ta.BGC_ADJ_LEVELS)
+    for sub, cols, row in rows:
+        append_rows(day_file(folder, sub, ADJ_NOW), cols, [row])
+    back = [line for line in si.backfill_lines(folder, 'V', FILES) if line.startswith('argo_bgc_profiles,')]
+    live = [si.line_for_row(s, r, 'V') for s, _, r in rows if s == 'argo_bgc']
+    assert len(back) == 1 and not [k for k in parse(back[0])[2] if 'adjusted' in k]
+    live_raw = {k: v for k, v in parse(live[0])[2].items() if 'adjusted' not in k}
+    assert parse(back[0])[2] == live_raw and parse(back[0])[1] == parse(live[0])[1] and parse(back[0])[3] == parse(live[0])[3]
+    back_levels = [line for line in si.backfill_lines(folder, 'V', FILES) if line.startswith('argo_bgc_levels,')]
+    assert back_levels == [x for x in (si.line_for_row(s, r, 'V') for s, _, r in rows if s == 'argo_bgc_levels') if x]

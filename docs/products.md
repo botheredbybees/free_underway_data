@@ -271,6 +271,20 @@ flag 3 or 4 are in the file because they are in the source; they are not recomme
 
 - **Empty means:** the sensor is not on the float, or has no valid value in the top 15 dbar. The flag is empty too.
 - **CF names in NetCDF:** see "NetCDF files" below.
+- **Adjusted values, in InfluxDB only (live-only):** the `argo_bgc_profiles` point also carries, for each sensor, the adjusted value
+  and the adjusted flag from the **same level** as that sensor's raw value (the sensor's shallowest valid level, within 15 dbar):
+  `doxy_adjusted_umol_kg`, `nitrate_adjusted_umol_kg`, `ph_adjusted_total`, `chla_adjusted_mg_m3`, `bbp700_adjusted_per_m` and
+  `downwelling_par_adjusted_umol_quanta_m2_s` (numbers) with `doxy_adjusted_qc`, `nitrate_adjusted_qc`, `ph_adjusted_qc`,
+  `chla_adjusted_qc`, `bbp700_adjusted_qc` and `par_adjusted_qc` (text flags), plus `temp_adjusted_degC`, `psal_adjusted_psu`,
+  `temp_adjusted_qc` and `psal_adjusted_qc` from the level of the temperature (`pres_dbar`). A sensor with no adjusted value (a
+  float in real-time mode, or a sensor with no adjustment, which is often the case for pH) has the fields left out of the point:
+  never 0 and never empty text. The run asks ERDDAP for the `<variable>_adjusted` and `<variable>_adjusted_qc` variables of
+  `ArgoFloats-synthetic-BGC` for this.
+  **These values are not in any file.** The two BGC CSV files and the NetCDF files have exactly the columns listed above and have not
+  changed (the levels file gets its header once, when the day file is created, so a column added part way through a day would put
+  longer rows under the old header). So `backfill` cannot rebuild them: a line it sends for a BGC profile has the raw fields only.
+  InfluxDB merges the fields of two points with the same measurement, tags and time, so a `backfill` does not remove adjusted
+  fields that a live run wrote, and a profile written before this change has none and cannot get them from the files.
 
 ## `drifters`
 
