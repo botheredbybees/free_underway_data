@@ -170,6 +170,27 @@ provider later extends an archive, add `--ignore-history-limits` to try the earl
 
    This reads `output.root` in the configuration, so it must be the folder with the voyages.
 
+## Also send the points to InfluxDB (adjusted Argo BGC values)
+
+The files hold the raw sensor values only. The adjusted Argo BGC values (oxygen, nitrate and the other sensors' `*_adjusted_*` fields
+and their flags, and the adjusted temperature and salinity) are in no CSV, so `backfill` cannot send them. They reach InfluxDB only from a run that writes to
+it. For a voyage that is already over, that is `history --influx`. It does everything `history` does, and also sends each sample's
+points to InfluxDB as a live run does. It is off unless you ask, so a `history` run never touches InfluxDB by accident.
+
+1. In the configuration, `output.influx.enabled` must be `true` (with `url` and `org`), and the token variable named by `token_env`
+   (default `INFLUX_TOKEN`) must be set by the account file. Otherwise the command stops with exit 2 and says which is missing.
+2. Use a **new** `--out-root`. A sample that an earlier run finished is not repeated, so a folder from an earlier run sends nothing.
+3. Run it, for example for the BGC Argo product only:
+
+   ```bash
+   free-underway-data history --config ~/free_underway_data.yaml --tracks ~/backfill/tracks --voyage 202526020 --out-root ~/backfill/out_influx --products argo_bgc --influx
+   ```
+
+   The last line adds the number of points sent: `0 failed, 9277 InfluxDB point(s) written`. Points have the same measurement, tags and time as
+   the ones already there, so they replace them with the added fields; nothing is duplicated.
+4. If InfluxDB does not accept a write, the run stops (`stopped at ...: InfluxDB: error: ...`) and the next run reports that sample as
+   unfinished, as for a full disk. Follow the table below.
+
 ## How to check it worked
 
 - [ ] The last line of each voyage says `0 failed` (or you know why a product failed: see the table below).
@@ -195,5 +216,7 @@ provider later extends an archive, add `--ignore-history-limits` to try the earl
 | `--out-root ... is the folder the live job writes` (exit 2) | The output folder you named is the configuration's `output.root`. | Use a folder of your own and copy afterwards (step 8). |
 | `left out, not named like a voyage ID` / `left out, listed under skip_voyages` | A file in the tracks folder is not named like a voyage, or the configuration says to skip the voyage. | Rename the file, or name the voyage with `--voyage` to do it anyway. |
 | `another history run is already using ...; nothing done` | Another run of the same voyage is going, or died leaving the lock. | Wait for it. Locks go away when the process ends. |
+| `--influx needs output.influx.enabled` / `--influx: the token variable ... is not set` (exit 2) | `--influx` was given but the configuration has InfluxDB off, or the token is not set. | Switch `output.influx.enabled` on, and check the account file sets the token variable. |
+| `stopped at ...: InfluxDB: error: ...` | InfluxDB did not accept the points (down, wrong token, wrong bucket). The sample's files are written, its InfluxDB points are not. | Fix InfluxDB, then run the same command again: the sample is reported as unfinished (exit 1); follow the unfinished row above. |
 | `stopped at 2025-12-03 12:00Z: cannot write to ...` | The folder is full or not writable. | Free space or fix the permissions, then run the same command again. |
 | You want to do a voyage again from the start | | Delete `~/backfill/out/<voyage>` and `~/backfill/out/.history_state/<voyage>.json`, then run it. |

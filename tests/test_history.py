@@ -171,12 +171,15 @@ def fake_table(monkeypatch, calls, bad=(), names=("sea_ice", "waves", "argo")):
     return bad_once
 
 
-def history_setup(tmp_path, products=("sea_ice", "waves"), netcdf=False, **over):
+def history_setup(tmp_path, products=("sea_ice", "waves"), netcdf=False, influx=None, **over):
     tracks = tmp_path / "tracks"
     tracks.mkdir()
     write_track(tracks / "VOY01.csv", hourly("2026-01-10T00:00:00Z", 24 * 4))
     out = tmp_path / "out"
-    cfg = write_config(tmp_path, products={p: {} for p in products}, output={"root": str(tmp_path / "live"), "netcdf": netcdf},
+    output = {"root": str(tmp_path / "live"), "netcdf": netcdf}
+    if influx:
+        output["influx"] = influx
+    cfg = write_config(tmp_path, products={p: {} for p in products}, output=output,
                        state_file=str(tmp_path / "live_state.json"), **over)
     return cfg, str(tracks), str(out)
 
@@ -454,3 +457,66 @@ def test_a_netcdf_build_that_fails_makes_the_exit_code_1(tmp_path, monkeypatch, 
     monkeypatch.setattr(netcdf, "build_after_run", lambda *a: "error: boom")
     cfg, tracks, out = history_setup(tmp_path, products=("waves",), netcdf=True)
     assert cli.main(args(cfg, tracks, out)) == 1
+
+
+# --- history into InfluxDB (--influx) -------------------------------------------------------------------------------------
+
+class FakeInflux:
+    def __init__(self, fail_on=None):
+        self.written, self.fail_on = [], fail_on
+
+    def write(self, lines):
+        if self.fail_on and any(self.fail_on in line for line in lines):
+            raise history.runner.sinflux.InfluxError("HTTP 503")
+        self.written.extend(lines)
+        return len(lines)
+
+
+def influx_setup(tmp_path, monkeypatch, writer):
+    fake_table(monkeypatch, [], names=("sea_ice", "waves"))
+    monkeypatch.setattr(history.runner.sinflux, "line_for_row", lambda sub, row, voyage: f"{sub},voyage={voyage} v=1 {row['ship_time_utc']}")
+    monkeypatch.setattr(cli.sinflux, "from_config", lambda cfg: writer)
+    return history_setup(tmp_path)
+
+
+def test_history_with_influx_sends_each_sample_to_influxdb_and_says_how_many(tmp_path, monkeypatch, capsys):
+    writer = FakeInflux()
+    cfg, tracks, out = influx_setup(tmp_path, monkeypatch, writer)
+    assert cli.main(args(cfg, tracks, out, "--voyage", "VOY01", "--influx")) == 0
+    said = capsys.readouterr().out
+    assert len(writer.written) == 8 and "0 failed, 8 InfluxDB point(s) written" in said      # 2 products x 4 days
+    assert all(line.startswith(("sea_ice,voyage=VOY01", "waves,voyage=VOY01")) for line in writer.written)
+    assert sum(f.endswith(".csv") for f in day_files(out)) == 8                              # the CSV files are still the record
+
+
+def test_history_without_the_influx_option_never_touches_influxdb_even_when_the_config_enables_it(tmp_path, monkeypatch, capsys):
+    built = []
+    fake_table(monkeypatch, [], names=("sea_ice", "waves"))
+    monkeypatch.setattr(cli.sinflux, "from_config", lambda cfg: built.append(cfg) or FakeInflux())
+    cfg, tracks, out = history_setup(tmp_path, influx={"enabled": True, "url": "http://x", "org": "o"})
+    assert cli.main(args(cfg, tracks, out)) == 0
+    assert not built and "InfluxDB point" not in capsys.readouterr().out
+
+
+def test_the_influx_option_needs_influx_switched_on_and_a_token(tmp_path, monkeypatch, capsys):
+    fake_table(monkeypatch, [], names=("sea_ice", "waves"))
+    cfg, tracks, out = history_setup(tmp_path)                                                  # output.influx.enabled is false
+    assert cli.main(args(cfg, tracks, out, "--influx")) == 2
+    assert "--influx needs output.influx.enabled" in capsys.readouterr().out
+    monkeypatch.delenv("INFLUX_TOKEN", raising=False)
+    (tmp_path / "b").mkdir()
+    cfg, tracks, out = history_setup(tmp_path / "b", influx={"enabled": True, "url": "http://x", "org": "o"})
+    assert cli.main(args(cfg, tracks, out, "--influx")) == 2
+    assert "the token variable INFLUX_TOKEN is not set" in capsys.readouterr().out
+    assert not os.path.exists(out)
+
+
+def test_an_influxdb_failure_stops_the_run_and_the_sample_is_found_unfinished_next_time(tmp_path, monkeypatch, capsys):
+    writer = FakeInflux(fail_on="2026-01-11")
+    cfg, tracks, out = influx_setup(tmp_path, monkeypatch, writer)
+    assert cli.main(args(cfg, tracks, out, "--influx")) == 1
+    said = capsys.readouterr().out
+    assert "stopped at 2026-01-11 12:00Z: InfluxDB: error: HTTP 503" in said and "the next run reports this sample as unfinished" in said
+    writer.fail_on = None
+    assert cli.main(args(cfg, tracks, out, "--influx")) == 1                                    # not 0: the sample is unfinished
+    assert "sample(s) are unfinished" in capsys.readouterr().out

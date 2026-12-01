@@ -17,7 +17,7 @@ Layout (the bucket and org come from the configuration; the bucket defaults to s
     psal_psu; they are left out for a real-time-mode float (the profile CSV does not hold them, the levels CSV does);
     an argo_bgc_profiles point also has, for each sensor, the adjusted value and flag from the same level as the raw value
     (doxy_adjusted_umol_kg, doxy_adjusted_qc and so on) and the adjusted temperature and salinity with their flags; no CSV holds
-    these, so only a live run writes them and `backfill` cannot rebuild them;
+    these, so only a run that writes to InfluxDB (a live `run`, or `history --influx` for a past voyage) can add them and `backfill` cannot rebuild them;
   * drifters (NOAA OSMC surface drifting buoys) are one point per observation, stamped with the observation time, tag platform_code.
 An empty CSV field is left out of the point (no value is not a zero). Field types are fixed per column so a re-run cannot clash.
 """

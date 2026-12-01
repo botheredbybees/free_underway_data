@@ -89,6 +89,9 @@ def build_parser():
     h.add_argument("--to", dest="date_to", help="last day to sample, YYYY-MM-DD (default: the end of the track)")
     h.add_argument("--products", help="comma-separated subset of the enabled products")
     h.add_argument("--dry-run", action="store_true", help="say what would be sampled; fetch and write nothing")
+    h.add_argument("--influx", action="store_true",
+                   help="also write each sample's points to InfluxDB (output.influx in the configuration must be enabled), "
+                        "with the adjusted Argo BGC values that no CSV holds; use a new --out-root, because finished samples are not repeated")
     h.add_argument("--ignore-history-limits", action="store_true",
                    help="try the Copernicus products also for days before their archive starts (see docs/sops/history-past-voyages.md)")
     return ap
@@ -194,6 +197,12 @@ def _history(a, cfg, names, now):
     if os.path.realpath(out_root) == os.path.realpath(live_root):
         problems.append(f"--out-root {a.out_root!r} is the folder the live job writes (output.root in the configuration): use a folder "
                         "of your own, and copy the files into the voyage folders afterwards (docs/sops/history-past-voyages.md)")
+    influx = None
+    if a.influx:
+        influx = sinflux.from_config(cfg.output["influx"])
+        if influx is None:
+            problems.append("--influx needs output.influx.enabled: true in the configuration" if not cfg.output["influx"].get("enabled")
+                            else f"--influx: the token variable {_token_name(cfg)} is not set (output.influx.token_env)")
     if problems:
         print("free-underway-data: configuration error:\n" + "\n".join(f"- {p}" for p in problems))
         return 2
@@ -224,7 +233,7 @@ def _history(a, cfg, names, now):
     for voyage, path in pairs:
         code = max(code, history.history_voyage(cfg, voyage, path, names, out_root, every=a.every, at_hour=at_hour,
                                                 date_from=days.get("--from"), date_to=days.get("--to"), dry_run=a.dry_run,
-                                                ignore_limits=a.ignore_history_limits, now=now))
+                                                ignore_limits=a.ignore_history_limits, now=now, influx=influx))
     return code
 
 

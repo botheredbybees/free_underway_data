@@ -6,6 +6,17 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
+## 0.3.2 - 2026-11-30
+
+### Added
+
+- **`history --influx` sends the samples to InfluxDB.** The adjusted Argo BGC values (and the adjusted temperature and salinity of the
+  Argo summary points) are in no CSV, so `backfill` could not give them to the past voyages, and `history` did not write to InfluxDB. With
+  `--influx`, `history` builds the InfluxDB writer from `output.influx` (as `run` does) and sends each sample's points as it goes; the last line
+  says how many. It is off unless the option is given, so a `history` run still never touches InfluxDB by accident. The configuration must have
+  `output.influx.enabled: true` and the token set (otherwise exit 2); a failed InfluxDB write stops the run and leaves the sample unfinished, as a full
+  disk does. Use a new `--out-root`: finished samples are not repeated. See [History](docs/sops/history-past-voyages.md). A setting needs no change.
+
 ## 0.3.1 - 2026-11-30
 
 ### Added

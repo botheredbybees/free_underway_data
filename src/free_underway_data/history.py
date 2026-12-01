@@ -78,11 +78,14 @@ class Stop(Exception):
 
 
 def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=12, date_from=None, date_to=None, dry_run=False,
-                   ignore_limits=False, now=None, net=None, run=None, say=print):
+                   ignore_limits=False, now=None, net=None, run=None, say=print, influx=None):
     """Sample one voyage. Returns 0 when every sample worked (or was left alone on purpose), 1 when something failed.
 
     Each product of each sample is run on its own and written down as finished at once, with a mark made before it starts, so a
-    run that stops halfway is found next time ("unfinished") instead of being skipped or repeated unseen."""
+    run that stops halfway is found next time ("unfinished") instead of being skipped or repeated unseen.
+
+    With an `influx` writer each sample's points are also sent to InfluxDB, as a live run does (the adjusted Argo BGC values are in
+    no CSV, so only this path can add them). A failed InfluxDB write stops the run like a full disk does."""
     run = run or runner.run
     now = now or dt.datetime.now(UTC).replace(microsecond=0)
     try:
@@ -138,7 +141,8 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
                 raise Stop(f"cannot save {state_path}: {e.strerror or e}") from None
 
         errors, skipped, unfinished = {}, {}, []
-        wrote = no_position = 0
+        wrote = no_position = influx_points = 0
+        influx_args = {"influx": influx, "influx_enabled": True} if influx is not None else {}
         try:
             for t in times:
                 try:
@@ -168,10 +172,15 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
                     try:
                         results = run(t, voyage, out_root, [n], state, cache_dir=cache_dir, net=net,
                                       position=lambda _d, _t, p=pos: p, options=cfg.products, folder_name=folder_name,
-                                      as_of=every, source_suffix=SUFFIX, readme_products=names)
+                                      as_of=every, source_suffix=SUFFIX, readme_products=names, **influx_args)
                     except (RuntimeError, OSError) as e:
                         raise Stop(f"{e}; the mark stays, so the next run reports this sample as unfinished") from None
                     result = results.get(n, "error: no result")
+                    sent = results.get("influx", "")
+                    if sent.startswith("error"):
+                        raise Stop(f"InfluxDB: {sent}; the mark stays, so the next run reports this sample as unfinished")
+                    if sent.startswith("ok: "):
+                        influx_points += int(sent.split()[1])
                     started.remove(key)
                     if result.startswith("ok"):
                         done.setdefault(n, []).append(iso(t))
@@ -190,7 +199,8 @@ def history_voyage(cfg, voyage, track_path, names, out_root, every=24, at_hour=1
             return 1
 
     say(f"free-underway-data {voyage}: {wrote} product sample(s) written, {no_position} sample time(s) without a position, "
-        f"{sum(len(v) for v in errors.values()) + len(unfinished)} failed")
+        f"{sum(len(v) for v in errors.values()) + len(unfinished)} failed"
+        + (f", {influx_points} InfluxDB point(s) written" if influx is not None else ""))
     for n, count in sorted(skipped.items()):
         say(f"  skipped {count} sample(s) of {n}")
     for n, items in sorted(errors.items()):
