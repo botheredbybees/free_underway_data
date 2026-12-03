@@ -27,8 +27,6 @@ FORBIDDEN = [
     ("author's home folder", "/home/" "bbb"),
     ("ship user's home folder", "/home/" "aa" "dc"),
     ("legacy repository name", "cron_jobs_on_" "skip" "py"),
-    ("real voyage number", r"202627" r"0\d\d"),
-    ("real voyage name", "202627" "VSAT"),
     ("private machine name", "GB" "10"),
 ]
 COMPILED = [(label, re.compile(pattern, re.IGNORECASE)) for label, pattern in FORBIDDEN]
@@ -86,9 +84,6 @@ PLANTED = {
     "author's home folder": "/home/" "bbb/x",
     "ship user's home folder": "/home/" "aa" "dc/x",
     "legacy repository name": "cron_jobs_on_" "skip" "py",
-    "real voyage number": "202627" "010",
-    "real voyage number (20)": "202627" "020",
-    "real voyage name": "202627" "VSATS",
     "private machine name": "GB" "10",
 }
 

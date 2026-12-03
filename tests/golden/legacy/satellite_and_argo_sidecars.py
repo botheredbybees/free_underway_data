@@ -10,7 +10,7 @@ one row per product per run to
     <VoyageData>/<voyage>/satellite_and_argo_data/<source>/<product>/<product>_YYYY-MM-DD.csv
     (the Argo files sit directly in argo/ : see FILES)
 
-The folder is picked up by Marshall's regular voyage copy to the NAS and read by ERDDAP. Nothing here
+The folder is picked up by the regular voyage copy to shore and read by ERDDAP. Nothing here
 touches the merged NetCDF/CSV product.
 
 Rules the files follow:

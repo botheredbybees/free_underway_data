@@ -45,8 +45,8 @@ from the InfluxDB descriptions, the NetCDF descriptions or the addresses `check`
    settings in `src/free_underway_data/config.py`, or every configuration that uses it is refused.
 4. **No data in the repository.** No downloaded files, no recorded answers beyond the few kilobytes a test needs, no output
    files, no passwords, tokens or account names. Credentials are read from the environment and never written in a file or a message.
-5. **No private references.** No ticket numbers, no names of internal systems or computers and no internal addresses. Ship names are public and
-   welcome where they give a result its provenance.
+5. **No private references.** No ticket numbers, no names of internal systems or computers and no internal addresses. Ship names and voyage IDs are public
+   and welcome where they give a result its provenance.
    `tests/test_scrub.py` fails when it finds one.
 6. **The documents are part of the change.** If a change shows up for a user (a product, a column, a setting, a message), change
    the document that describes it in the same pull request. The tests that check the documents will tell you about most of what you forget, not all.
