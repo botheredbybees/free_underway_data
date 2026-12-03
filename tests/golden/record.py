@@ -1,6 +1,6 @@
 """Record real server responses once, for the golden test (needs the internet).
 
-    LEGACY_SIDECAR_DIR=<directory holding satellite_and_argo_sidecars.py> .venv/bin/python tests/golden/record.py
+    .venv/bin/python tests/golden/record.py        (uses tests/golden/legacy; LEGACY_SIDECAR_DIR=<directory> names another)
 
 It runs the LEGACY script's own `run` for the five products that fetch over the network (sst_mur, chlorophyll_noaa20, argo,
 argo_bgc, drifters) with a Net whose `get` stores each URL's answer text in responses/<sha1 of the url>.txt, and writes
@@ -73,9 +73,7 @@ def run_positions(legacy, now, positions, store, gaps):
 
 
 def main():
-    legacy_dir = os.environ.get("LEGACY_SIDECAR_DIR")
-    if not legacy_dir:
-        sys.exit("set LEGACY_SIDECAR_DIR to the directory holding satellite_and_argo_sidecars.py")
+    legacy_dir = os.environ.get("LEGACY_SIDECAR_DIR") or os.path.join(os.path.dirname(__file__), "legacy")
     legacy = fx.load_legacy(legacy_dir)
     legacy.ARGO_MAX_NEW_PER_RUN, legacy.ARGO_BGC_MAX_NEW_PER_RUN = fx.MAX_NEW_ARGO, fx.MAX_NEW_ARGO_BGC
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)

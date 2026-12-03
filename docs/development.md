@@ -15,13 +15,12 @@ uv pip install --python .venv/bin/python -e '.[dev,cf]'
 .venv/bin/pytest -q
 ```
 
-A normal run ends with a line like `618 passed, 12 skipped, 14 deselected`. That is a clean result:
+A normal run ends with a line like `732 passed, 14 deselected`. That is a clean result:
 
 - **14 deselected** are the live tests, which call the real servers and are left out unless you ask (`-m network`, below).
-- **12 skipped** are the golden tests. They compare this tool's CSV files byte for byte with the older single-file script it grew
-  out of, so they need a copy of that script (`LEGACY_SIDECAR_DIR=<folder> .venv/bin/pytest tests/golden`). Only the maintainers
-  have it. The recorded server answers they use are in `tests/golden/responses/`, and the other tests use them too, so you lose no
-  coverage of your own change by leaving the golden tests skipped.
+- **The golden tests** (`tests/golden`) compare this tool's CSV files byte for byte with the older single-file script it grew out of.
+  A frozen copy of that script is in `tests/golden/legacy/`, so they run with everything else; do not edit it to follow your change.
+  The recorded server answers they use are in `tests/golden/responses/`.
 
 The CF tests build tiny files in a temporary folder and need no network.
 

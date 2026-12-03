@@ -17,8 +17,10 @@ What it proves
   job writes differs, on purpose, and is not compared. Printed result strings are not compared either.
 
 Run
-  LEGACY_SIDECAR_DIR=<directory holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q
-  Without LEGACY_SIDECAR_DIR the tests are skipped (by design: the legacy script is not part of this repository).
+  .venv/bin/pytest tests/golden -q
+  The legacy script is kept in tests/golden/legacy/ (satellite_and_argo_sidecars.py and the two modules it imports), frozen: only
+  ticket references, internal names and internal addresses were removed from it (tests/test_scrub.py), nothing that changes what it
+  writes. LEGACY_SIDECAR_DIR=<directory> uses another copy instead.
 
 What is kept in the repository, and under whose terms
   responses/ holds recorded answers from three public servers, used only by these tests (never by the tool, and not in the installed
@@ -47,7 +49,7 @@ Inputs
                         profiles have their levels fetched and the recording stays small.
 
 Re-recording (needs the internet; the answers and so the expected files change, the comparison does not)
-  LEGACY_SIDECAR_DIR=<...> .venv/bin/python tests/golden/record.py
+  .venv/bin/python tests/golden/record.py
   It tries candidate positions until core Argo, Argo BGC and drifters each have at least one new row, and records that position
   (or two positions, run in sequence into the same tree and state, if no single one has all three).
 

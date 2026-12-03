@@ -570,7 +570,7 @@ fetch(now, pos, net, state=None, options=None, cache_dir=..., **_) -> list of (s
 
     ```bash
     .venv/bin/pytest -q
-    LEGACY_SIDECAR_DIR=<folder holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q
+    .venv/bin/pytest tests/golden -q
     ```
 
     ```

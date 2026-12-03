@@ -29,7 +29,7 @@ from the InfluxDB descriptions, the NetCDF descriptions or the addresses `check`
 
 | Suite | Command | When |
 |---|---|---|
-| Golden tests: the CSV output must be byte for byte what the script this tool grew out of writes | `LEGACY_SIDECAR_DIR=<folder holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q` | Before a release, and after any change to a source, the CSV writer or the position code. They skip when the variable is not set. Only the maintainers have the legacy script. |
+| Golden tests: the CSV output must be byte for byte what the script this tool grew out of writes | `.venv/bin/pytest tests/golden -q` | Part of the ordinary run. The script is kept, frozen, in `tests/golden/legacy/`; do not edit it to follow your change. |
 | Smoke tests: every source called once, for real | `.venv/bin/pytest -m network tests/smoke -q` | After a change to a source, and before a release. Needs the internet. The four Copernicus tests need `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD` and are skipped without them. |
 | CF check of the NetCDF files | `.venv/bin/pytest tests/test_netcdf_cf.py -q` | After a change to the NetCDF output. It is part of the ordinary run when `cfchecker` is installed (the `cf` extra). To check a file by hand: `.venv/bin/cfchecks -v 1.8 <file.nc>` (0 errors and 0 warnings are required). |
 

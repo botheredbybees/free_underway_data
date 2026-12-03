@@ -21,7 +21,7 @@ You need:
 
 - A clean copy of the repository on `main`, up to date, with the development environment ([docs/development.md](../development.md)).
 - The right to push `main` and a tag, and (for step 14) to create a release on the repository's web site.
-- The legacy script folder for the golden tests (`LEGACY_SIDECAR_DIR`), the internet for the smoke test and the clean-machine check, and
+- The internet for the smoke test and the clean-machine check, and
   optionally the two Copernicus account variables (the smoke test covers four more products with them).
 - The CI result for `main`: the `tests` workflow must be green on the commit you are releasing.
 
@@ -133,7 +133,7 @@ A breaking change must be written in `CHANGELOG.md` under **"Changed"** (what ch
    what the CSV files hold unless that is the point of the release (then the golden tests are brought up to date in their own commit before this one).
 
    ```bash
-   LEGACY_SIDECAR_DIR=<folder holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q
+   .venv/bin/pytest tests/golden -q
    ```
 
    ```

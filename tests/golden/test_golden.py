@@ -1,6 +1,7 @@
 """The package writes the legacy job's CSV files, InfluxDB lines and state byte for byte.
 
-Skipped unless LEGACY_SIDECAR_DIR names the directory holding satellite_and_argo_sidecars.py. This test is the gate for ever
+Runs against the frozen copy of the script in tests/golden/legacy (LEGACY_SIDECAR_DIR can name another directory holding
+satellite_and_argo_sidecars.py). This test is the gate for ever
 moving a ship's job from the legacy script to the package. Recorded server answers and a fixed `now` and position (responses/meta.json) go to
 both implementations; sea ice uses a synthetic grid and the Copernicus products a fake dataset (see fixtures.py).
 
@@ -17,8 +18,7 @@ import sys
 
 import pytest
 
-LEGACY = os.environ.get("LEGACY_SIDECAR_DIR")
-pytestmark = pytest.mark.skipif(not LEGACY, reason="maintainers only: needs the original script this tool grew out of (CONTRIBUTING.md); contributors can ignore this skip")
+LEGACY = os.environ.get("LEGACY_SIDECAR_DIR") or os.path.join(os.path.dirname(__file__), "legacy")
 
 from free_underway_data import registry, runner  # noqa: E402
 from free_underway_data.errors import ProductError as PackageProductError  # noqa: E402

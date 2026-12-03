@@ -314,7 +314,7 @@ of the run, and a failure is stored in the state file's `status` block as well.
    change them, so for `jsonl` this is a check, not a need:
 
    ```bash
-   LEGACY_SIDECAR_DIR=<folder holding satellite_and_argo_sidecars.py> .venv/bin/pytest tests/golden -q
+   .venv/bin/pytest tests/golden -q
    ```
 
    ```
