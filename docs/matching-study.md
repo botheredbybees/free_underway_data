@@ -58,6 +58,8 @@ Copernicus wave model against the Nuyina wave radar (lag 1 to 2 h, box ±3 cells
 
 OLCI 4 km, night hours only, ±0.5° box: pooled r 0.38, and 0.58 to 0.87 within five of eight Investigator voyages. Levels differ by a voyage-specific factor. The ship fluorometers are uncalibrated and not quality controlled, so the comparison cannot support a substitute without a calibration.
 
+**These results are for the OLCI product only.** The package's `chlorophyll_copernicus` uses the multi-sensor product (`cmems_obs-oc_glo_bgc-plankton_nrt_l3-multi-4km_P1D`), which this study did not test, because the multi-sensor multi-year product has no usable service. The package's other chlorophyll product, `chlorophyll_noaa20` (VIIRS NOAA-20), was not tested either.
+
 ### Sea ice
 
 Observer total concentration (ASPeCt, tenths converted to percent) against the Bremen AMSR2 3.125 km product.
@@ -80,7 +82,7 @@ Observer total concentration (ASPeCt, tenths converted to percent) against the B
 2. **Drifter SST:** match within 50 km and 3 h. Argo: 25 km and 120 h at 5 to 10 dbar, quoted as indicative (0.11 for salinity, 0.58 °C for temperature).
 3. **Currents:** keep DUACS geostrophic, a ±0.25° box, product 1 to 2 days old. Quote RMS 0.25 m/s against a 0.31 zero-current baseline. Do not offer it near the equator, on tidal shelves or in light wind without a warning. Do not make the hourly total current a default: with its real one-day delay it is no better than DUACS. Leave it as an opt-in extra.
 4. **Waves:** use the Copernicus wave model, ±3 cells, product 1 to 2 h old. State the high bias at low Hs and the low bias above 5 m.
-5. **Chlorophyll:** do not present satellite chlorophyll as a substitute for a ship fluorometer until the ship sensors are calibrated.
+5. **Chlorophyll:** do not present satellite chlorophyll as a substitute for a ship fluorometer until the ship sensors are calibrated. The test used OLCI only, so it says nothing about the package's `chlorophyll_copernicus` (multi-sensor) or `chlorophyll_noaa20`.
 6. **Sea ice:** do not recommend a satellite product as a substitute. Passive-microwave concentration is adequate in open water and consolidated pack and poor in freeze-up and marginal ice. Show the error by season and ice state, and keep observer data as the reference.
 7. **Reference choice:** on Nuyina use the radar current, not the ADCPs.
 8. **Next data to add:** a calibrated speed through water with a deep-water ground velocity; more voyages with speed log and attitude data; temperate and tropical voyages, which the current set does not cover; the 202627010 OSIA frames once they are off the ship.
@@ -99,10 +101,29 @@ The values from OSTIA, MUR, DUACS, the Copernicus wave and current products, OLC
 
 Ship data: Investigator, Polarstern and Kronprins Haakon data are CC BY 4.0. RSV Agulhas II data were not used in any result here.
 
+### Products tested and the package's products
+
+| Study product | Dataset the study used | Package product | Same dataset? |
+|---|---|---|---|
+| DUACS geostrophic currents | `cmems_obs-sl_glo_phy-ssh_nrt_allsat-l4-duacs-0.125deg_P1D`; the multi-year version for older voyages | `currents_sea_level` | Yes for the near-real-time one |
+| Wave model | `cmems_mod_glo_wav_anfc_0.083deg_PT3H-i` | `waves` | Yes |
+| OSTIA SST | `METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2`; `C3S-GLO-SST-L4-REP-OBS-SST` for 1982 to 2024 | `sst_ostia` | The near-real-time one is the same. The package does not use the reprocessed one. |
+| MUR SST | NOAA CoastWatch `jplMURSST41` | `sst_mur` | Yes |
+| Sea ice | Bremen AMSR2 3.125 km, v5.4 | `sea_ice` | Yes |
+| Argo, drifters | Ifremer ERDDAP `ArgoFloats` and `ArgoFloats-synthetic-BGC`; NOAA OSMC `OSMC_flattened` | `argo`, `argo_bgc`, `drifters` | Yes |
+| Chlorophyll | OLCI 4 km: `cmems_obs-oc_glo_bgc-plankton_nrt_l3-olci-4km_P1D` and the multi-year equivalent | `chlorophyll_copernicus` | No. The package uses `cmems_obs-oc_glo_bgc-plankton_nrt_l3-multi-4km_P1D`. |
+| Total current | `cmems_obs-mob_glo_phy-cur_nrt_0.25deg_PT1H-i` | none | Not in the package (NDO-1471) |
+
+### Account for the Copernicus products
+
+The package's Copernicus products (`currents_sea_level`, `waves`, `sst_ostia`, `chlorophyll_copernicus`) need a free Copernicus Marine account, personal to the user. `docs/terms.md` says how to set it up.
+
+### Attribution lines
+
 Each product's provider terms apply, and `docs/terms.md` has the full guidance. The attribution lines for the products used:
 
-- **Copernicus Marine** (OSTIA, DUACS currents, Copernicus total currents, waves, OLCI chlorophyll): "Generated using E.U. Copernicus Marine Service Information", followed by the DOI of each dataset used (on its page at <https://data.marine.copernicus.eu>).
+- **Copernicus Marine** (OSTIA, DUACS currents, Copernicus total currents, waves, OLCI chlorophyll): "Generated using E.U. Copernicus Marine Service Information", followed by the DOI of each dataset used. The DOIs are on each dataset's page at <https://data.marine.copernicus.eu> and are not listed here. The OSTIA reprocessed product's file attributes say the Copernicus Climate Change Service data policy applies.
 - **University of Bremen** (AMSR2 sea ice): "Sea ice concentration: University of Bremen, AMSR2 ASI algorithm, version 5.4 (Spreen, G., L. Kaleschke, and G. Heygster (2008), Sea ice remote sensing using AMSR-E 89 GHz channels, J. Geophys. Res., 113, C02S03, doi:10.1029/2005JC003384)."
 - **NOAA CoastWatch** (MUR): "Sea surface temperature: MUR, provided by JPL under support by the NASA MEaSUREs program, distributed by NOAA CoastWatch." The dataset says its data may contain inaccuracies and are not intended for legal use.
-- **Argo**: "These data were collected and made freely available by the International Argo Program and the national programs that contribute to it. (https://argo.ucsd.edu, https://www.ocean-ops.org). The Argo Program is part of the Global Ocean Observing System." Add the DOI of the Argo snapshot used (see <https://argo.ucsd.edu/data/acknowledging-argo/>).
+- **Argo**: "These data were collected and made freely available by the International Argo Program and the national programs that contribute to it. (https://argo.ucsd.edu, https://www.ocean-ops.org). The Argo Program is part of the Global Ocean Observing System." The profiles were fetched live from the Ifremer ERDDAP on 2 December 2026, not from a monthly snapshot, so the general Argo DOI applies: "Argo (2000). Argo float data and metadata from Global Data Assembly Centre (Argo GDAC). SEANOE." <https://doi.org/10.17882/42182> (see <https://argo.ucsd.edu/data/acknowledging-argo/>).
 - **NOAA OSMC** (drifter SST): "Surface drifter data: NOAA Observing System Monitoring Center (OSMC), data from the Global Telecommunication System." These data are released under CC0 1.0.
