@@ -318,6 +318,22 @@ flag 3 or 4 are in the file because they are in the source; they are not recomme
 - **Empty means:** the buoy did not report it, or the value failed the range check above.
 - **CF names in NetCDF:** `sst` is `sea_water_temperature`, `slp` is `air_pressure_at_mean_sea_level`.
 
+### How close is it to the ship: distance and lag (Argo and drifters)
+
+An Argo profile or a drifter fix can be compared with a ship sensor only when it is close to the ship in space and in time
+([what the matching study found](matching-study.md)). Every row says how close it is:
+
+| Where | Distance | Lag |
+|---|---|---|
+| CSV rows (`argo`, `argo_bgc`, `drifters`) | `distance_km`: from the ship's position in the row (`ship_time_utc`, `ship_latitude`, `ship_longitude`) to the profile or fix | `profile_age_days` and `obs_age_hours`: the run's time minus the observation time |
+| InfluxDB points (`argo_profiles`, `argo_bgc_profiles`, `drifters`) | `distance_km` | `lag_from_ship_hours`: the ship fix time (`ship_time_utc`) minus the observation time, in hours; **positive when the observation is older than the fix**, negative when it is later |
+
+- The two lags differ by how old the ship fix was when the job ran: a live run accepts a fix up to 3 hours old (`max_age_hours`), so
+  `lag_from_ship_hours` is the one to use against a ship sensor. It is worked out from two CSV columns (`ship_time_utc` and the observation
+  time), so `backfill` gives the same value and the CSV files have no new column.
+- The Argo levels points (`argo_levels`, `argo_bgc_levels`) have neither: join them to the profile point on `platform_number` and `cycle_number`.
+- `lag_from_ship_hours` is new in the unreleased version: points written before it do not have it, until `backfill` is run again.
+
 ---
 
 ## The Copernicus Marine products

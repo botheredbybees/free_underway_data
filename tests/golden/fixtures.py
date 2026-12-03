@@ -8,6 +8,7 @@ import functools
 import hashlib
 import importlib.util
 import json
+import re
 import math
 import sys
 from pathlib import Path
@@ -87,6 +88,15 @@ def legacy_chlorophyll_lines(lines):
     """InfluxDB lines with the `dataset` tag of the chlorophyll_noaa20 points in the legacy wording. Nothing else changes."""
     return [l.replace(",dataset=noaacwN20VIIRSchlaDaily", ",dataset=nesdisVHNnoaa20chlaDaily", 1)
             if l.startswith("chlorophyll_noaa20,") else l for l in lines]
+
+
+LAG_FIELD = re.compile(r",lag_from_ship_hours=[-0-9.e]+")
+
+
+def legacy_lines(lines):
+    """InfluxDB lines in the legacy form: the chlorophyll dataset name (above) and without `lag_from_ship_hours`, the one field the
+    package adds to the Argo, Argo BGC and drifter points. Nothing else changes."""
+    return [LAG_FIELD.sub("", l, count=1) for l in legacy_chlorophyll_lines(lines)]
 
 
 class RecordedNet:

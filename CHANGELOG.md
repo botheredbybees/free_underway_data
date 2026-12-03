@@ -10,6 +10,12 @@ before you update ([docs/sops/update.md](docs/sops/update.md)).
 
 ### Added
 
+- **The InfluxDB points of Argo (`argo_profiles`, `argo_bgc_profiles`) and drifters carry `lag_from_ship_hours`.** The hours from the
+  observation to the ship's position fix (positive when the observation is older), so a dashboard can keep only the profiles and fixes that
+  are close in time as well as in space (`distance_km` was already there). The CSV rows already had `distance_km` and an age counted to the
+  run's time, and are unchanged: the new field is worked out from the `ship_time_utc` column and the observation time, so `backfill` gives
+  it too. Older points do not have it until `backfill` is run again. See [Products](docs/products.md).
+
 - **`history --valid-on-day` takes the field valid on the sample day.** Without it, `history` imitates the ship and uses a daily product
   once it is a day old (the Bremen sea ice map from yesterday back). For an analysis the field valid on the day itself is better. With the flag,
   `sea_ice`, `sst_mur`, `chlorophyll_noaa20`, `sst_ostia`, `chlorophyll_copernicus` and `currents_sea_level` take the field whose valid date is the

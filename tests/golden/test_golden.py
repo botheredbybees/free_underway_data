@@ -5,12 +5,13 @@ satellite_and_argo_sidecars.py). This test is the gate for ever
 moving a ship's job from the legacy script to the package. Recorded server answers and a fixed `now` and position (responses/meta.json) go to
 both implementations; sea ice uses a synthetic grid and the Copernicus products a fake dataset (see fixtures.py).
 
-ONE DOCUMENTED DIVERGENCE (2026-11-29, final review I7): the VIIRS chlorophyll dataset moved, the legacy script still asks the old
+TWO DOCUMENTED DIVERGENCES. (1) (2026-11-29, final review I7): the VIIRS chlorophyll dataset moved, the legacy script still asks the old
 address (nesdisVHNnoaa20chlaDaily on coastwatch.pfeg.noaa.gov, which redirects) and the package asks the new one (noaacwN20VIIRSchlaDaily
 on coastwatch.noaa.gov). So, and only so: RecordedNet answers the new address from the old address's recorded answer, and run_package
 puts the package's `source` column of the chlorophyll_noaa20 CSV rows, the `dataset` tag of its Influx points and the asked chlorophyll URL
 into the legacy wording before the comparison (fixtures.legacy_*). The raw package output is kept in "raw_tree" and checked to carry the
-new names. Every other byte must be identical."""
+(2) (2026-12-04) the package adds the field `lag_from_ship_hours` to the Argo, Argo BGC and drifter InfluxDB points (fixtures.legacy_lines takes it
+out before the comparison). Every other byte must be identical."""
 import json
 import os
 import shutil
@@ -116,11 +117,11 @@ def run_package(out_root, cache, mp, legacy, repeat=1):
             fx.write_position_csv(out_root / fx.VOYAGE, NOW, lat, lon)
             runner.run(NOW, fx.VOYAGE, str(out_root), fx.PRODUCT_ORDER, state, cache_dir=str(cache), net=net, position=position,
                        influx=influx)
-        runs.append({"tree": fx.legacy_chlorophyll_tree(csv_tree(folder)), "influx": fx.legacy_chlorophyll_lines(influx.lines)})
+        runs.append({"tree": fx.legacy_chlorophyll_tree(csv_tree(folder)), "influx": fx.legacy_lines(influx.lines)})
     raw = csv_tree(folder)
     return {"folder": folder, "tree": fx.legacy_chlorophyll_tree(raw), "raw_tree": raw, "files": all_files(folder),
-            "influx": fx.legacy_chlorophyll_lines(influx.lines), "raw_influx": influx.lines, "state": state,
-            "backfill": fx.legacy_chlorophyll_lines(package_influx.backfill_lines(str(folder), fx.VOYAGE, registry.FILES)),
+            "influx": fx.legacy_lines(influx.lines), "raw_influx": influx.lines, "state": state,
+            "backfill": fx.legacy_lines(package_influx.backfill_lines(str(folder), fx.VOYAGE, registry.FILES)),
             "requested": [fx.legacy_url(u) for u in net.requested], "raw_requested": net.requested, "runs": runs}
 
 
@@ -181,6 +182,18 @@ def test_the_chlorophyll_divergence_is_real_and_limited_to_the_dataset_names(bot
                 "other/x.csv": ("a," + fx.NEW_CHL_SOURCE + "\n").encode()}
     assert fx.legacy_chlorophyll_tree(tampered)["other/x.csv"] == tampered["other/x.csv"]
     assert fx.legacy_chlorophyll_tree(tampered)[path] != leg["tree"][path]
+
+
+def test_the_lag_field_is_real_and_limited_to_the_argo_and_drifter_points(both):
+    leg, pkg = both
+    lagged = [l for l in pkg["raw_influx"] if ",lag_from_ship_hours=" in l]
+    assert lagged and {l.split(",", 1)[0] for l in lagged} <= {"argo_profiles", "argo_bgc_profiles", "drifters"}
+    assert {l.split(",", 1)[0] for l in lagged} == {"argo_profiles", "argo_bgc_profiles", "drifters"}
+    assert not any(",lag_from_ship_hours=" in l for l in leg["influx"])
+    # taking the field out recovers the legacy lines exactly, so nothing else differs; and no other measurement has it
+    assert fx.legacy_lines(pkg["raw_influx"]) == leg["influx"]
+    assert not any(",lag_from_ship_hours=" in l for l in pkg["raw_influx"] if l.split(",", 1)[0] not in
+                   {"argo_profiles", "argo_bgc_profiles", "drifters"})
 
 
 def test_each_run_asked_for_the_same_urls(both):

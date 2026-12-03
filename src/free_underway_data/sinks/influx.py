@@ -73,7 +73,7 @@ SPEC.update({
     'argo': dict(measurement='argo_profiles', time='profile_time_utc',
                  tags=['platform_number', 'platform_type', 'wmo_inst_type', 'data_mode'], const={'dataset': argo.ARGO_CORE_DATASET},
                  floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu', 'temp_adjusted_degC', 'psal_adjusted_psu'],
-                 ints=['cycle_number'],
+                 ints=['cycle_number'], lag=True,
                  strings=['temp_qc', 'psal_qc', 'first_seen_utc', 'temp_adjusted_qc', 'psal_adjusted_qc']),
     'argo_levels': dict(measurement='argo_levels', time='profile_time_utc', level_pressure='pres_dbar',
                         tags=['platform_number', 'data_mode'], const={'dataset': argo.ARGO_CORE_DATASET},
@@ -82,14 +82,14 @@ SPEC.update({
     'argo_bgc': dict(measurement='argo_bgc_profiles', time='profile_time_utc',
                      tags=['platform_number', 'platform_type', 'wmo_inst_type'], const={'dataset': argo.ARGO_BGC_DATASET},
                      floats=PROFILE_GEOMETRY + ['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES + BGC_ADJ_VALUES,
-                     ints=['cycle_number'], strings=['temp_qc', 'psal_qc', 'first_seen_utc'] + BGC_QC + BGC_ADJ_QC),
+                     ints=['cycle_number'], lag=True, strings=['temp_qc', 'psal_qc', 'first_seen_utc'] + BGC_QC + BGC_ADJ_QC),
     'argo_bgc_levels': dict(measurement='argo_bgc_levels', time='profile_time_utc', level_pressure='pres_dbar',
                             tags=['platform_number'], const={'dataset': argo.ARGO_BGC_DATASET},
                             floats=['pres_dbar', 'temp_degC', 'psal_psu'] + BGC_VALUES, ints=['cycle_number'],
                             strings=['pres_qc', 'temp_qc', 'psal_qc'] + BGC_QC),
     'drifters': dict(measurement='drifters', time='obs_time_utc', tags=['platform_code'], const={'dataset': osmc.OSMC_DATASET},
                      floats=['latitude', 'longitude', 'distance_km', 'obs_age_hours', 'observation_depth_m', 'sst_degC',
-                             'slp_hPa', 'ship_latitude', 'ship_longitude'], ints=[], strings=['first_seen_utc', 'country']),
+                             'slp_hPa', 'ship_latitude', 'ship_longitude'], ints=[], lag=True, strings=['first_seen_utc', 'country']),
 })
 
 
@@ -112,6 +112,14 @@ def _float(text):
     except (TypeError, ValueError):
         return None
     return v if math.isfinite(v) else None
+
+
+def lag_from_ship_hours(ship_time, observed_time):
+    """Hours from the observation (Argo profile, drifter fix) to the ship's position fix: positive when the observation is older than
+    the fix, negative when it is later; None when either time is missing. Worked out from two CSV columns, so `backfill` gives the
+    same value. With `distance_km` it says how close in space and time a float or buoy is to the ship."""
+    a, b = time_ns(ship_time), time_ns(observed_time)
+    return None if a is None or b is None else round((a - b) / 3.6e12, 2)
 
 
 def _string(text):
@@ -142,6 +150,10 @@ def line_for_row(product, row, voyage):
         v = _float(row.get(name))
         if v is not None:
             fields.append(f'{name}={v!r}')
+    if spec.get('lag'):
+        lag = lag_from_ship_hours(row.get('ship_time_utc'), row.get(spec['time']))
+        if lag is not None:
+            fields.append(f'lag_from_ship_hours={lag!r}')
     for name in spec['ints']:
         v = _float(row.get(name))
         if v is not None:

@@ -1,7 +1,9 @@
 Golden test: the package against the legacy sidecar script
 =========================================================
 
-ONE DOCUMENTED DIVERGENCE (2026-11-29, final review I7)
+TWO DOCUMENTED DIVERGENCES
+
+1. The chlorophyll dataset (2026-11-29, final review I7)
   The VIIRS chlorophyll dataset moved: the old address (coastwatch.pfeg.noaa.gov, nesdisVHNnoaa20chlaDaily) answers 302 to the new
   one (coastwatch.noaa.gov, noaacwN20VIIRSchlaDaily). The legacy script still asks the old address; the package asks the new one.
   So, and only so: RecordedNet answers the new address from the old address's recorded answer (the server returns the same data;
@@ -10,6 +12,13 @@ ONE DOCUMENTED DIVERGENCE (2026-11-29, final review I7)
   output has no source field), and the chlorophyll URL in the list of requested URLs (fixtures.legacy_*). Every other file, line and
   state entry must still be identical byte for byte, and test_the_chlorophyll_divergence_is_real_and_limited_to_the_dataset_names
   checks both that the raw package output carries the new names and that nothing else is rewritten.
+
+2. The lag field (2026-12-04)
+  The package's InfluxDB points for Argo (argo_profiles), Argo BGC (argo_bgc_profiles) and drifters carry one more field,
+  `lag_from_ship_hours`, which the legacy script does not write. The comparison takes that field out of the package's lines first
+  (fixtures.legacy_lines) and the lines must then be identical; test_the_lag_field_is_real_and_limited_to_the_argo_and_drifter_points
+  checks that the raw lines do carry it, that only those three measurements do, and that nothing else is rewritten. The CSV files
+  are unchanged.
 
 What it proves
   The package writes the same CSV files, the same InfluxDB lines (and the same backfill lines) and the same final state as the
