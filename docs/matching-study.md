@@ -93,6 +93,16 @@ Observer total concentration (ASPeCt, tenths converted to percent) against the B
 - The ice tests use three voyages and one hemisphere.
 - The speed log and OSIA findings are first looks.
 
-## Data licences
+## Data licences and attribution
 
-Investigator, Polarstern and Kronprins data: CC BY 4.0. Agulhas II: CC BY-SA 4.0 (Jacobs 2021, doi 10.15493/dea.mims.25010008). Products: OSTIA, MUR, DUACS, Copernicus waves and currents, Bremen AMSR2, OLCI and Argo under their providers' terms.
+The values from OSTIA, MUR, DUACS, the Copernicus wave and current products, OLCI, Bremen AMSR2, Argo and the drifters are satellite, model, Argo or drifter values found for the ship's position. They are not ship measurements. This page holds no data; it reports how closely those values matched the ship's own.
+
+Ship data: Investigator, Polarstern and Kronprins Haakon data are CC BY 4.0. RSV Agulhas II data were not used in any result here.
+
+Each product's provider terms apply, and `docs/terms.md` has the full guidance. The attribution lines for the products used:
+
+- **Copernicus Marine** (OSTIA, DUACS currents, Copernicus total currents, waves, OLCI chlorophyll): "Generated using E.U. Copernicus Marine Service Information", followed by the DOI of each dataset used (on its page at <https://data.marine.copernicus.eu>).
+- **University of Bremen** (AMSR2 sea ice): "Sea ice concentration: University of Bremen, AMSR2 ASI algorithm, version 5.4 (Spreen, G., L. Kaleschke, and G. Heygster (2008), Sea ice remote sensing using AMSR-E 89 GHz channels, J. Geophys. Res., 113, C02S03, doi:10.1029/2005JC003384)."
+- **NOAA CoastWatch** (MUR): "Sea surface temperature: MUR, provided by JPL under support by the NASA MEaSUREs program, distributed by NOAA CoastWatch." The dataset says its data may contain inaccuracies and are not intended for legal use.
+- **Argo**: "These data were collected and made freely available by the International Argo Program and the national programs that contribute to it. (https://argo.ucsd.edu, https://www.ocean-ops.org). The Argo Program is part of the Global Ocean Observing System." Add the DOI of the Argo snapshot used (see <https://argo.ucsd.edu/data/acknowledging-argo/>).
+- **NOAA OSMC** (drifter SST): "Surface drifter data: NOAA Observing System Monitoring Center (OSMC), data from the Global Telecommunication System." These data are released under CC0 1.0.
