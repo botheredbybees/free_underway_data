@@ -115,6 +115,7 @@ environment. `docs/quickstart.md` goes through it step by step, including how to
 - `docs/adapters.md`: how the voyage and the position are found, with a full configuration for four kinds of ship.
   Which adapters are tested and which are experimental.
 - `docs/products.md`: each of the ten products: source, lag, options, files, columns and units, the Argo quality flags, NetCDF names.
+- `docs/matching-study.md`: how closely each context product matched ship measurements on 30 voyages, and the settings recommended from that.
 - `docs/merge-cookbook.md`: joining the context to your own underway product (pandas and xarray).
 - `docs/terms.md`: the terms of each data source and the attribution lines. **Read before you publish anything.**
 - `docs/sops/README.md`: the standard operating procedures for a ship's data officer: install, update, roll back, connect to the
