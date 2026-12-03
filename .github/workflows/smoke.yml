@@ -1,6 +1,7 @@
 name: weekly live smoke test
 
-# Calls every data source once, for real. A source that is down or has changed shape fails the run and opens an issue.
+# Calls every data source once, for real. A source that is down or has changed shape fails the run and opens an issue (one issue:
+# a later failed run adds a comment to it). The first run that passes closes it.
 on:
   schedule:
     - cron: "0 6 * * 1"
@@ -27,12 +28,28 @@ jobs:
       - name: Install the package and the test tools
         run: uv pip install -e '.[dev,all]'
       - name: Live smoke tests
-        run: pytest -m network tests/smoke -q
-      - name: Open an issue when the smoke test failed
+        shell: bash
+        run: pytest -m network tests/smoke -q -rf 2>&1 | tee smoke.log
+      - name: Open an issue, or add to the open one, when the smoke test failed
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create \
-            --title "Weekly live smoke test failed $(date -u +%F)" \
-            --body "See the run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          failed=$(grep '^FAILED ' smoke.log 2>/dev/null | cut -c1-300 || true)
+          body=$(printf 'Run: %s\n\nFailed tests (a connection error to one server means the server was down; anything else means a source changed):\n\n```\n%s\n```\n' "$run_url" "${failed:-none listed: the run failed before or after the tests, open the run}")
+          existing=$(gh issue list --state open --search 'Weekly live smoke test failed in:title' --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Failed again on $(date -u +%F). $body"
+          else
+            gh issue create --title "Weekly live smoke test failed $(date -u +%F)" --body "$body"
+          fi
+      - name: Close the open issue when the smoke test passes again
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          for n in $(gh issue list --state open --search 'Weekly live smoke test failed in:title' --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The smoke test passed again: $run_url"
+          done

@@ -158,7 +158,7 @@ per product when another product fails, so one failing product never hides the o
    per day and the tool deletes them after 7 days. The log grows by about 3 KB a day; it does not need rotating within a voyage.
 
 7. Look at the project's weekly test. A computer outside the ship calls every data source once a week (Mondays, 06:00 UTC) and opens an
-   issue called `Weekly live smoke test failed <date>` when a source is down or has changed. Look at the issues on the repository's
+   issue called `Weekly live smoke test failed <date>` when a source is down or has changed (it lists the failed tests, adds a comment when the next run fails too, and closes itself when a run passes). Look at the issues on the repository's
    web page (`https://github.com/botheredbybees/free_underway_data/issues`). Tested from a ship computer on 2026-11-29: the issues page answered. An open issue explains an `error:` that appears in every run of that product, and means you
    should wait for a fixed version ([Update](update.md)) rather than change anything.
 

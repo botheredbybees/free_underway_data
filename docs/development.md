@@ -108,8 +108,9 @@ drifters, also at (80 N, 0 E) to cover the Arctic. It is not part of the ordinar
 A test passes when the call returns without an error and its rows carry the expected columns. An empty Argo or drifter
 list and an empty chlorophyll value (cloud) are passes. The four Copernicus Marine tests are skipped unless
 `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD` are set. The workflow
-`.github/workflows/smoke.yml` runs the same command every Monday at 06:00 UTC and opens an issue when it fails; give it the
-two Copernicus values as repository secrets to cover those four tests as well.
+`.github/workflows/smoke.yml` runs the same command every Monday at 06:00 UTC and opens an issue when it fails, listing the tests that failed. A later failed run adds a comment to the open
+issue instead of opening another, and the first run that passes closes it. Give it the two Copernicus values as repository secrets to cover
+those four tests as well.
 
 ## Clean-machine check
 
