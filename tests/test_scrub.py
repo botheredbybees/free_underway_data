@@ -21,9 +21,8 @@ FORBIDDEN = [
     ("private IPv4 address 10", r"(?<![\d.])10\." r"\d+\.\d+\.\d+"),
     ("ship server name", "Skip" "py"),
     ("internal database name", "Nuyin" "API"),
-    ("organisation e-mail domain", r"aad\." r"gov\.au"),
+    ("organisation e-mail address", r"@(?:[\w-]+\.)*aad\." r"gov\.au"),
     ("organisation account name", "ausant" "arctic"),
-    ("organisation acronym", "AA" "DC"),
     ("author's home folder", "/home/" "bbb"),
     ("ship user's home folder", "/home/" "aa" "dc"),
     ("legacy repository name", "cron_jobs_on_" "skip" "py"),
@@ -78,9 +77,9 @@ PLANTED = {
     "private IPv4 address 10": "10." "1.2.3",
     "ship server name": "Skip" "py",
     "internal database name": "Nuyin" "API",
-    "organisation e-mail domain": "someone@aad." "gov.au",
+    "organisation e-mail address": "someone@aad." "gov.au",
+    "organisation e-mail address (subdomain)": "someone@mail.aad." "gov.au",
     "organisation account name": "ausant" "arctic_x",
-    "organisation acronym": "AA" "DC",
     "author's home folder": "/home/" "bbb/x",
     "ship user's home folder": "/home/" "aa" "dc/x",
     "legacy repository name": "cron_jobs_on_" "skip" "py",
@@ -102,6 +101,16 @@ def test_every_pattern_is_covered_by_a_planted_string():
 
 def test_a_clean_tree_passes(tmp_path):
     make_repo(tmp_path)
+    assert scan(tmp_path) == []
+
+
+def test_public_organisation_names_are_allowed(tmp_path):
+    """The data centre's acronym and its public data portal are public provenance: they must not be reported. Only staff or team
+    e-mail addresses at the organisation's domain, and its account name (private systems), are."""
+    make_repo(tmp_path)
+    (tmp_path / "provenance.md").write_text(
+        "Data are published through the AA" "DC (https://data.aad." "gov.au/metadata/AAS_4652).\n")
+    subprocess.run(["git", "add", "provenance.md"], cwd=tmp_path, check=True)
     assert scan(tmp_path) == []
 
 

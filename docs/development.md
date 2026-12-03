@@ -15,7 +15,7 @@ uv pip install --python .venv/bin/python -e '.[dev,cf]'
 .venv/bin/pytest -q
 ```
 
-A normal run ends with a line like `719 passed, 14 deselected`. That is a clean result:
+A normal run ends with a line like `720 passed, 14 deselected`. That is a clean result:
 
 - **14 deselected** are the live tests, which call the real servers and are left out unless you ask (`-m network`, below).
 - **The golden tests** (`tests/golden`) compare this tool's CSV files byte for byte with the older single-file script it grew out of.
