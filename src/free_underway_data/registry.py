@@ -21,6 +21,11 @@ FILES = {
 }
 
 
+# The products with one field per day, which `history --valid-on-day` takes from the sample's own UTC day. The others (waves, Argo,
+# drifters) are sampled as they were at the sample time, as without the flag.
+DAILY_PRODUCTS = ('sea_ice', 'sst_mur', 'chlorophyll_noaa20', 'sst_ostia', 'chlorophyll_copernicus', 'currents_sea_level')
+
+
 README_HEAD = """Satellite, model and Argo context at the ship's position
 
 Written by free_underway_data. One folder per data source, a folder per product

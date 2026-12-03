@@ -38,9 +38,9 @@ import os
 
 import numpy as np
 
-from ..common import COMMON, common_fields
+from ..common import COMMON, common_fields, empty_day_row
 from ..config import DEFAULT_CACHE_DIR
-from ..errors import ProductError
+from ..errors import NoDayField, ProductError
 from ..util import age_days, fnum
 
 CACHE_DIR = os.path.expanduser(DEFAULT_CACHE_DIR)
@@ -71,12 +71,15 @@ def _is_tiff(head):
     return head[:4] in TIFF_SIGNATURES
 
 
-def find_bremen_file(now, net, cache_dir, hemisphere='antarctic'):
+def find_bremen_file(now, net, cache_dir, hemisphere='antarctic', on_day=False):
     """Newest Bremen daily tif that exists (cached or downloadable): (path, valid date). Only a file that starts like a TIFF is
-    kept: a proxy or captive portal answers 200 with a web page, and that must not be cached under the map's name."""
+    kept: a proxy or captive portal answers 200 with a web page, and that must not be cached under the map's name.
+
+    on_day (`history --valid-on-day`): only the map of the UTC day of `now`. Where the server says it has none (404) NoDayField is
+    raised; any other failure, and a page that is no TIFF, is an ordinary error, so a dead server is not taken for a missing map."""
     os.makedirs(cache_dir, exist_ok=True)
     not_tiff = 0
-    for back in range(1, BREMEN_MAX_LAG_DAYS + 1):
+    for back in ([0] if on_day else range(1, BREMEN_MAX_LAG_DAYS + 1)):
         day = (now - dt.timedelta(days=back)).date()
         url = HEMISPHERES[hemisphere]['url'].format(y=day.year, mon=day.strftime('%b').lower(), ymd=day.strftime('%Y%m%d'))
         path = os.path.join(cache_dir, os.path.basename(url))
@@ -87,9 +90,15 @@ def find_bremen_file(now, net, cache_dir, hemisphere='antarctic'):
             os.remove(path)                    # a page cached by an earlier version: fetch it again
         try:
             r = net.get(url)
-        except ProductError:
+        except ProductError as e:
+            if on_day:
+                if str(e).startswith('HTTP 404'):
+                    raise NoDayField(f'no Bremen AMSR2 file for {day}') from None
+                raise
             continue
         if not _is_tiff(r.content):
+            if on_day:
+                raise ProductError(f'the answer for {day} is not a TIFF map: a proxy or login page?')
             not_tiff += 1
             continue
         tmp = path + '.part'
@@ -171,12 +180,18 @@ def sea_ice_from_grid(grid, x0, y0, cell, lat, lon, crs='EPSG:3976'):
     return conc, mean3, distance
 
 
-def fetch_sea_ice(now, pos, net, cache_dir=CACHE_DIR, options=None, **_):
+def fetch_sea_ice(now, pos, net, cache_dir=CACHE_DIR, options=None, valid_on_day=False, state=None, **_):
     hemisphere = (options or {}).get('hemisphere', 'antarctic')
     if hemisphere == 'both':
         hemisphere = 'antarctic' if pos[1] < 0 else 'arctic'
     spec = HEMISPHERES[hemisphere]
-    path, day = find_bremen_file(now, net, cache_dir, hemisphere)
+    if valid_on_day:
+        try:
+            path, day = find_bremen_file(now, net, cache_dir, hemisphere, on_day=True)
+        except NoDayField:
+            return [('sea_ice', SEA_ICE_COLUMNS, empty_day_row('sea_ice', now, pos, spec['source'], state, SEA_ICE_COLUMNS))]
+    else:
+        path, day = find_bremen_file(now, net, cache_dir, hemisphere)
     prune_cache(cache_dir, now)
     grid, x0, y0, cell = read_bremen_tif(path)
     conc, mean3, dist = sea_ice_from_grid(grid, x0, y0, cell, pos[1], pos[2], crs=spec['crs'])

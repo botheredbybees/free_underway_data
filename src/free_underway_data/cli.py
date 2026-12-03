@@ -92,6 +92,10 @@ def build_parser():
     h.add_argument("--influx", action="store_true",
                    help="also write each sample's points to InfluxDB (output.influx in the configuration must be enabled), "
                         "with the adjusted Argo BGC values that no CSV holds; use a new --out-root, because finished samples are not repeated")
+    h.add_argument("--valid-on-day", action="store_true",
+                   help="for the daily products (sea ice, MUR and OSTIA SST, chlorophyll, currents and sea level) take the field valid on the "
+                        "sample's own UTC day, not the newest the ship could have had; a day with no field gives an empty row. For analysis, "
+                        "not for imitating the ship (docs/sops/history-past-voyages.md)")
     h.add_argument("--ignore-history-limits", action="store_true",
                    help="try the Copernicus products also for days before their archive starts (see docs/sops/history-past-voyages.md)")
     return ap
@@ -233,7 +237,8 @@ def _history(a, cfg, names, now):
     for voyage, path in pairs:
         code = max(code, history.history_voyage(cfg, voyage, path, names, out_root, every=a.every, at_hour=at_hour,
                                                 date_from=days.get("--from"), date_to=days.get("--to"), dry_run=a.dry_run,
-                                                ignore_limits=a.ignore_history_limits, now=now, influx=influx))
+                                                ignore_limits=a.ignore_history_limits, now=now, influx=influx,
+                                                valid_on_day=a.valid_on_day))
     return code
 
 

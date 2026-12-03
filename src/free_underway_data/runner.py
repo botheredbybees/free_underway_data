@@ -22,12 +22,16 @@ def unwritable_reason(folder):
 
 
 def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_DIR, net=None, position=None, influx=None, options=None,
-        folder_name='satellite_and_argo_data', influx_enabled=False, as_of=False, source_suffix='', readme_products=None):
+        folder_name='satellite_and_argo_data', influx_enabled=False, as_of=False, source_suffix='', readme_products=None,
+        valid_on_day=False, daily_suffix=None):
     """Run the products once. Returns {product: 'ok: ...' | 'error: ...'}; with an `influx` writer the rows are also sent to
     InfluxDB (result key 'influx'; a failure there is reported and does not undo the CSV rows).
 
     as_of (history runs only): the hours between two samples. The products then look for the data as it was at `now`, not the
-    newest there is. source_suffix is added to every row's `source` text, which is how backfilled rows are marked."""
+    newest there is. source_suffix is added to every row's `source` text, which is how backfilled rows are marked.
+
+    valid_on_day (history runs only): the daily products take the field valid on the UTC day of `now`, or leave the row empty; their
+    rows get daily_suffix instead of source_suffix. A live run never sets it."""
     voyage_dir = os.path.join(out_root, voyage)
     if not os.path.isdir(voyage_dir):
         raise NothingToDo(f'{voyage_dir} does not exist; not creating it')
@@ -51,6 +55,9 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
         started = time.monotonic()
         try:
             extra = {'as_of': as_of} if as_of else {}          # a live run calls the products exactly as before
+            day_mode = bool(valid_on_day) and name in registry.DAILY_PRODUCTS
+            if day_mode:
+                extra['valid_on_day'] = True
             rows = registry.PRODUCTS[name](now, pos, net, cache_dir=cache_dir, state=state, options=(options or {}).get(name, {}), **extra)
         except ProductError as e:
             results[name] = f'error: {e}'
@@ -62,10 +69,11 @@ def run(now, voyage, out_root, products, state, dry_run=False, cache_dir=CACHE_D
             status[name] = dict(status.get(name, {}), last_run=stamp, error=f'{type(e).__name__}: {e}'[:300],
                                 seconds=round(time.monotonic() - started, 1))
             continue
-        if source_suffix:
+        suffix = (daily_suffix or source_suffix) if day_mode else source_suffix
+        if suffix:
             for _sub, _columns, row in rows:
                 if row.get('source'):
-                    row['source'] += source_suffix
+                    row['source'] += suffix
         if influx is not None:
             influx_lines.extend(line for sub, _columns, row in rows if (line := sinflux.line_for_row(sub, row, voyage)))
         if not dry_run:

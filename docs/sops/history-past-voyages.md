@@ -41,6 +41,21 @@ saying how the files were made. These are rows for **the data as it is now**, no
 The last four need the Copernicus account. The three start dates were read from the Copernicus Marine catalogue on 2026-11-29. If a
 provider later extends an archive, add `--ignore-history-limits` to try the early days.
 
+## For analysis: the field valid on the day (`--valid-on-day`)
+
+By default a sample imitates the ship: a daily product is used once it is a day old. For an analysis (ice edge, wave residuals, comparing
+a satellite value with a measurement) the field valid **on the sample's own UTC day** is better. Add `--valid-on-day`:
+
+- **Six products are affected:** `sea_ice`, `sst_mur`, `chlorophyll_noaa20`, `sst_ostia`, `chlorophyll_copernicus` and `currents_sea_level`.
+  Each takes the field whose valid date is the sample day, so a row's `product_age_days` is small (a field stamped at 00:00 UTC is half a day
+  old at a 12:00 sample) and can describe data the ship did not have yet. Their rows end `[backfilled, valid-on-day]` in `source`.
+- **A day with no field gives an empty row,** with the ship's position and the source, and the run says so ("no field valid on their day"). The
+  tool never falls back to another day. A provider that does not answer is an error, as before, and is not taken for a day without data.
+- **Not affected:** `waves`, the Argo products and `drifters` (as they were at the sample time), a live run, and `history` without the flag
+  (its files are the same as before).
+- Use a **new `--out-root`**. A folder made with the flag cannot be added to without it, nor the other way round: the run says so and does nothing.
+- `BACKFILLED.txt` in the data folder says the flag was used.
+
 ## Before you start
 
 | What | Notes |

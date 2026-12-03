@@ -6,6 +6,18 @@ a change to a setting in the configuration file, or to the name or order of a CS
 under "Changed" with what to do about it. Data officers: read the entries between your version and the one you are moving to
 before you update ([docs/sops/update.md](docs/sops/update.md)).
 
+## Unreleased
+
+### Added
+
+- **`history --valid-on-day` takes the field valid on the sample day.** Without it, `history` imitates the ship and uses a daily product
+  once it is a day old (the Bremen sea ice map from yesterday back). For an analysis the field valid on the day itself is better. With the flag,
+  `sea_ice`, `sst_mur`, `chlorophyll_noaa20`, `sst_ostia`, `chlorophyll_copernicus` and `currents_sea_level` take the field whose valid date is the
+  sample's UTC day; a day with no field gives an empty row and the run says so, and no other day is used. Those rows end `[backfilled, valid-on-day]`
+  in `source`. Waves, Argo and drifters are as at the sample time. A folder made with the flag cannot be mixed with one made without it (use a new
+  `--out-root`). Live runs and `history` without the flag write the same files as 0.3.2. A setting needs no change. See
+  [History](docs/sops/history-past-voyages.md).
+
 ## 0.3.2 - 2026-11-30
 
 ### Added
