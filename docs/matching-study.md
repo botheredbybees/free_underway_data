@@ -8,9 +8,9 @@ When a voyage has no instrument on board for a quantity, which satellite, model 
 
 ## Data and method
 
-- **Ships:** 19 RSV Nuyina voyages (2023 to 2026), 8 RV Investigator voyages (2019 to 2024), 2 Polarstern and 1 Kronprins Haakon voyage. RSV Agulhas II data were kept out of the agreement tests.
-- **Exclusions:** Nuyina 202425020 hours before 2 January 2025.
-- **Gating:** Nuyina data are gated on the SBE38 intake flow from 4 September 2025. Earlier Nuyina data and all other vessels use vessel quality control only.
+- **Ships:** 19 voyages of one Antarctic research vessel, called "the Antarctic vessel" below (2023 to 2026), 8 RV Investigator voyages (2019 to 2024), 2 Polarstern and 1 Kronprins Haakon voyage. RSV Agulhas II data were kept out of the agreement tests.
+- **Exclusions:** Antarctic vessel hours on one voyage before 2 January 2025.
+- **Gating:** The Antarctic vessel's data are gated on the SBE38 intake flow from 4 September 2025. Earlier data from that vessel and all other vessels use vessel quality control only.
 - **Pairing:** pairs were built once at the widest window and filtered afterwards. There is no look-ahead: a daily product is available from its stamp plus one day.
 - **Choice rule:** the lowest-RMS setting with at least 30 pairs and at least 15 days or 5 voyages (Argo and drifters). Uncertainty is a 95% interval from 1000 bootstrap resamples by voyage. Strata were latitude band, wind band and wave height band.
 - **Products tested:** OSTIA and MUR sea surface temperature; drifter SST; Argo temperature and salinity; DUACS geostrophic currents; Copernicus total surface currents; Copernicus wave model; OLCI chlorophyll; OSTIA and Bremen AMSR2 sea ice.
@@ -21,12 +21,12 @@ When a voyage has no instrument on board for a quantity, which satellite, model 
 
 | Product | Best setting | RMS vs ship |
 |---|---|---|
-| OSTIA L4 | nearest cell or ±0.1° box, newest daily product, at most 2 days old | 0.48 °C (Nuyina 0.40, Investigator 0.39) |
-| MUR | nearest cell or ±0.1° box, newest, at most 3 days old | 0.55 °C (Nuyina 0.43, Investigator 0.41) |
+| OSTIA L4 | nearest cell or ±0.1° box, newest daily product, at most 2 days old | 0.48 °C (Antarctic vessel 0.40, Investigator 0.39) |
+| MUR | nearest cell or ±0.1° box, newest, at most 3 days old | 0.55 °C (Antarctic vessel 0.43, Investigator 0.41) |
 | Drifter SST | within 50 km and 3 h | 0.32 °C (95% 0.23 to 0.43), 159 pairs, 12 voyages |
 
 - OSTIA and MUR are not significantly different over 11 voyages (difference −0.067 °C, 95% −0.152 to +0.014). Each extra day of age adds 9 to 14% error.
-- Both fail in Arctic open water (0.8 to 1.2 °C) and at fronts. Dropping hours with a gradient above 0.5 °C per 10 km removes 5% of hours and improves the all-voyage RMS (OSTIA 0.48 to 0.44, MUR 0.55 to 0.48). It gives no benefit on Nuyina data alone.
+- Both fail in Arctic open water (0.8 to 1.2 °C) and at fronts. Dropping hours with a gradient above 0.5 °C per 10 km removes 5% of hours and improves the all-voyage RMS (OSTIA 0.48 to 0.44, MUR 0.55 to 0.48). It gives no benefit on the Antarctic vessel's data alone.
 
 ### Argo profiles
 
@@ -41,10 +41,10 @@ Windows tighter than these have under 30 pairs, so no setting is quoted for them
 
 | Product | Setting | Result |
 |---|---|---|
-| DUACS geostrophic vs the Nuyina wave radar current | product 1 to 2 days old, ±0.25° box, no hold | RMS 0.255 m/s (0.22 to 0.27) against 0.311 for zero current; skill 0.33 (0.24 to 0.45); 3,965 hours, 14 voyages |
+| DUACS geostrophic vs the Antarctic vessel's wave radar current | product 1 to 2 days old, ±0.25° box, no hold | RMS 0.255 m/s (0.22 to 0.27) against 0.311 for zero current; skill 0.33 (0.24 to 0.45); 3,965 hours, 14 voyages |
 | Copernicus total current (hourly) vs the same radar current | 24 h lag, 3×3 box | RMS 0.242 against DUACS 0.234; difference +0.008 (−0.012 to +0.028) |
 
-- **Reference choice:** use the Nuyina radar current as the reference. The OS150 and OS38 ADCPs are not usable. OS38 has skill 0, and radar against OS150 differs by 0.63 m/s on 743 shared hours.
+- **Reference choice:** use the Antarctic vessel's radar current as the reference. The OS150 and OS38 ADCPs are not usable. OS38 has skill 0, and radar against OS150 differs by 0.63 m/s on 743 shared hours.
 - **Weak spots:** the product fails within about 20° of the equator and on tidal shelves (r about 0), in light wind below 5 m/s, and in strong wind. Radar RMS is 0.31 m/s above 12 m/s wind and 0.23 below 5 m/s.
 - **Total current latency:** the hourly total current is updated once a day, with the series running to the previous day, and day −1 fields are provisional (Copernicus manuals CMEMS-MOB-PUM-015-003 and QUID-015-003). A ship hour is therefore available the next day at best. The same-hour case (RMS 0.198, a gain of 0.039 m/s over DUACS) cannot be had. At 48 h the total product is worse than DUACS by 0.026 m/s (0.013 to 0.040).
 - **Tide:** subtracting the tide changes little at any lag.
@@ -52,7 +52,7 @@ Windows tighter than these have under 30 pairs, so no setting is quoted for them
 
 ### Waves
 
-Copernicus wave model against the Nuyina wave radar (lag 1 to 2 h, box ±3 cells, no hold): Hs RMS 0.76 m (0.67 to 0.86), r 0.88, model high by 0.16 m, 1,256 hours, 13 voyages. Above 5 m Hs the RMS is 1.3 m and the bias −0.35 m, so the product needs a bias correction at high sea states.
+Copernicus wave model against the Antarctic vessel's wave radar (lag 1 to 2 h, box ±3 cells, no hold): Hs RMS 0.76 m (0.67 to 0.86), r 0.88, model high by 0.16 m, 1,256 hours, 13 voyages. Above 5 m Hs the RMS is 1.3 m and the bias −0.35 m, so the product needs a bias correction at high sea states.
 
 ### Chlorophyll
 
@@ -68,12 +68,12 @@ Observer total concentration (ASPeCt, tenths converted to percent) against the B
 |---|---|---|---|
 | Aurora Australis 2012/13, spring pack | 193 | −1.0 / 17.5 / 0.75 | +0.7 / 17.4 / 0.71 |
 | Xue Long 2, Ross Sea, autumn 2025 | 271 | −6.9 / 28.1 / 0.67 | −10.4 / 31.3 / 0.65 |
-| Nuyina DMV, autumn 2025 (202425030) | 292 | −27.8 / 42.3 / 0.54 | −27.9 / 45.4 / 0.40 |
+| Antarctic vessel DMV, autumn 2025 | 292 | −27.8 / 42.3 / 0.54 | −27.9 / 45.4 / 0.40 |
 | All | 756 | −13.5 / 32.4 / 0.74 | −14.3 / 35.0 / 0.70 |
 
-- Where observers saw 85 to 100% ice, Bremen read 92%, 84% and 27% in the three sets. The Nuyina voyage was in autumn freeze-up and the marginal zone, where thin new ice is under-read by passive microwave. OSTIA (RMS 35.5, bias −21 on the same voyage) and MUR (almost no matches) did no better.
+- Where observers saw 85 to 100% ice, Bremen read 92%, 84% and 27% in the three sets. The Antarctic vessel voyage was in autumn freeze-up and the marginal zone, where thin new ice is under-read by passive microwave. OSTIA (RMS 35.5, bias −21 on the same voyage) and MUR (almost no matches) did no better.
 - In open water (observer under 15%) Bremen is fine (RMS under 17).
-- Of 49 Camera_2 frames from the Nuyina OSIA system labelled by eye, 15 differ from the observer by 30 points or more, mostly with the observer higher. Observer times are UTC. A single frame against an hourly estimate, the observers' wider view and fog are possible causes; none were tested. The frame labels are not blind and are not a clean reference.
+- Of 49 Camera_2 frames from the Antarctic vessel's OSIA system labelled by eye, 15 differ from the observer by 30 points or more, mostly with the observer higher. Observer times are UTC. A single frame against an hourly estimate, the observers' wider view and fog are possible causes; none were tested. The frame labels are not blind and are not a clean reference.
 - Observers see about 1 km, by day only, and the DMV records are not quality controlled.
 
 ## Recommendations
@@ -84,13 +84,13 @@ Observer total concentration (ASPeCt, tenths converted to percent) against the B
 4. **Waves:** use the Copernicus wave model, ±3 cells, product 1 to 2 h old. State the high bias at low Hs and the low bias above 5 m.
 5. **Chlorophyll:** do not present satellite chlorophyll as a substitute for a ship fluorometer until the ship sensors are calibrated. The test used OLCI only, so it says nothing about the package's `chlorophyll_copernicus` (multi-sensor) or `chlorophyll_noaa20`.
 6. **Sea ice:** do not recommend a satellite product as a substitute. Passive-microwave concentration is adequate in open water and consolidated pack and poor in freeze-up and marginal ice. Show the error by season and ice state, and keep observer data as the reference.
-7. **Reference choice:** on Nuyina use the radar current, not the ADCPs.
-8. **Next data to add:** a calibrated speed through water with a deep-water ground velocity; more voyages with speed log and attitude data; temperate and tropical voyages, which the current set does not cover; the 202627010 OSIA frames once they are off the ship.
+7. **Reference choice:** on the Antarctic vessel use the radar current, not the ADCPs.
+8. **Next data to add:** a calibrated speed through water with a deep-water ground velocity; more voyages with speed log and attitude data; temperate and tropical voyages, which the current set does not cover; the latest voyage's OSIA frames once they are off the ship.
 
 ## Limits of this study
 
 - Sample sizes for Argo, chlorophyll and ice are small, and the intervals are wide.
-- Nuyina data before September 2025 are not gated on intake flow.
+- The Antarctic vessel's data before September 2025 are not gated on intake flow.
 - The voyages are Southern Ocean and Arctic. Results should not be assumed for temperate or tropical waters.
 - The ice tests use three voyages and one hemisphere.
 - The speed log and OSIA findings are first looks.
@@ -112,7 +112,7 @@ Ship data: Investigator, Polarstern and Kronprins Haakon data are CC BY 4.0. RSV
 | Sea ice | Bremen AMSR2 3.125 km, v5.4 | `sea_ice` | Yes |
 | Argo, drifters | Ifremer ERDDAP `ArgoFloats` and `ArgoFloats-synthetic-BGC`; NOAA OSMC `OSMC_flattened` | `argo`, `argo_bgc`, `drifters` | Yes |
 | Chlorophyll | OLCI 4 km: `cmems_obs-oc_glo_bgc-plankton_nrt_l3-olci-4km_P1D` and the multi-year equivalent | `chlorophyll_copernicus` | No. The package uses `cmems_obs-oc_glo_bgc-plankton_nrt_l3-multi-4km_P1D`. |
-| Total current | `cmems_obs-mob_glo_phy-cur_nrt_0.25deg_PT1H-i` | none | Not in the package (NDO-1471) |
+| Total current | `cmems_obs-mob_glo_phy-cur_nrt_0.25deg_PT1H-i` | none | Not in the package |
 
 ### Account for the Copernicus products
 
